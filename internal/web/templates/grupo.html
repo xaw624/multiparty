@@ -3,182 +3,218 @@
 {{define "content"}}{{template "grupo" .}}{{end}}
 
 {{define "grupo"}}
-<div id="grupo" class="pila">
-  <section class="tarjeta" data-tabs>
-    <div class="cabecera-grupo">
-      <div>
-        <h1>{{.Grupo.Nombre}}</h1>
-        <p class="nota">Hola, {{.Yo.Nombre}} · {{.TotalPool}} {{if eq .TotalPool 1}}canción{{else}}canciones{{end}} en el pool</p>
+<div id="grupo" class="pila con-nav-app" data-grupo-codigo="{{.Grupo.Codigo}}" data-sec-default="{{if .Enlace}}agregar{{else}}musica{{end}}">
+  <header class="grupo-resumen">
+    <div>
+      <h1>{{.Grupo.Nombre}}</h1>
+      <p class="nota">Hola, {{.Yo.Nombre}} · {{.TotalPool}} {{if eq .TotalPool 1}}canción{{else}}canciones{{end}} en el pool</p>
+    </div>
+    {{if .PorRevisar}}<a class="etiqueta" href="/g/{{.Grupo.Codigo}}/revision">{{.PorRevisar}} por revisar</a>{{end}}
+  </header>
+
+  <nav class="nav-app" aria-label="Navegación del grupo">
+    <button type="button" class="nav-item activa" data-seccion-btn="musica">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span>Música</span>
+    </button>
+    <button type="button" class="nav-item" data-seccion-btn="agregar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+      <span>Agregar</span>
+    </button>
+    <a class="nav-item" href="/g/{{.Grupo.Codigo}}/jam">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>
+      <span>Jam</span>
+    </a>
+    <button type="button" class="nav-item" data-seccion-btn="ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
+  {{with .Error}}<p class="aviso-toast error" role="alert">{{.}}</p>{{end}}
+  {{with .Mensaje}}<p class="aviso-toast ok" role="status">{{.}}</p>{{end}}
+
+  <!-- SECCIÓN 1: MÚSICA (Tu ventana, después y cola propia) -->
+  <div class="pila seccion-panel" data-seccion-panel="musica">
+    <section class="tarjeta">
+      <div class="cabecera-grupo">
+        <h2>Tu ventana</h2>
+        {{if .Espejo}}<a class="etiqueta" href="{{.Espejo.URL}}" target="_blank" rel="noopener noreferrer">Abrir en {{if eq .Espejo.Plataforma "spotify"}}Spotify{{else}}YT Music{{end}} ↗</a>{{end}}
       </div>
-      <a class="boton" href="/g/{{.Grupo.Codigo}}/jam">Jam en vivo</a>
-    </div>
-
-    <div class="tabs" role="tablist" aria-label="Cómo agregar canciones">
-      <button type="button" role="tab" class="tab{{if not .Enlace}} activa{{end}}" data-tab-target="buscar" aria-selected="{{if not .Enlace}}true{{else}}false{{end}}">Buscar</button>
-      <button type="button" role="tab" class="tab{{if .Enlace}} activa{{end}}" data-tab-target="link" aria-selected="{{if .Enlace}}true{{else}}false{{end}}">Pegar link</button>
-      <button type="button" role="tab" class="tab" data-tab-target="playlist" aria-selected="false">Lista completa</button>
-    </div>
-
-    <div data-tab-panel="buscar"{{if .Enlace}} hidden{{end}}>
-      <form class="buscador-form" data-codigo="{{.Grupo.Codigo}}" data-destino="pool">
-        <input type="hidden" name="fuente" value="universal">
-        <div class="fila-form">
-          <input type="search" name="q" required maxlength="120" autocomplete="off"
-                 placeholder="Busca una canción o artista…"
-                 aria-label="Buscar canción por nombre">
-          <button type="submit">Buscar</button>
-        </div>
-        <div class="pills-fuente" aria-label="Fuente de búsqueda">
-          <button type="button" class="pill activa" data-fuente-btn="universal">Universal</button>
-          {{if .YouTubeDisponible}}<button type="button" class="pill" data-fuente-btn="youtube">YouTube</button>{{end}}
-          {{if .SpotifyDisponible}}<button type="button" class="pill" data-fuente-btn="spotify">Spotify</button>{{end}}
-        </div>
-      </form>
-      <p class="nota estado-busqueda" hidden></p>
-      <ul class="canciones resultados-busqueda"></ul>
-    </div>
-
-    <div data-tab-panel="link"{{if not .Enlace}} hidden{{end}}>
-      <form class="fila-form" method="post" action="/g/{{.Grupo.Codigo}}/aportes"
-            hx-post="/g/{{.Grupo.Codigo}}/aportes" hx-target="#grupo" hx-swap="outerHTML"
-            hx-disabled-elt="find button">
-        <input type="url" name="enlace" required value="{{.Enlace}}"
-               placeholder="Pega el link de una canción o playlist"
-               aria-label="Link de una canción de cualquier plataforma">
-        <button type="submit">Agregar</button>
-      </form>
-    </div>
-
-    <div data-tab-panel="playlist" hidden>
-      <form class="formulario-compacto" method="post" action="/g/{{.Grupo.Codigo}}/importar-link"
-            hx-post="/g/{{.Grupo.Codigo}}/importar-link" hx-target="#grupo" hx-swap="outerHTML"
-            hx-disabled-elt="find button">
-        <div class="fila-form">
-          <input type="url" name="enlace" required
-                 placeholder="Link de playlist (YouTube, Spotify o Deezer)"
-                 aria-label="Link de playlist completa">
-          <button type="submit">Mezclar lista</button>
-        </div>
-        <label class="opcion-check">
-          <input type="checkbox" name="mezclar" value="1" checked>
-          <span>Mezclar en orden aleatorio (hasta 50 canciones)</span>
-        </label>
-      </form>
-    </div>
-
-    {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
-    {{with .Mensaje}}<p class="ok" role="status">{{.}}</p>{{end}}
-  </section>
-
-  <section class="tarjeta">
-    <h2>Tu ventana</h2>
-    {{if .Ventana}}
-    <ol class="canciones">
-      {{range .Ventana}}
-      <li>
-        {{template "cancion" .}}
-        {{if .SinCoincidencia}}<a class="etiqueta" href="/g/{{$.Grupo.Codigo}}/revision" title="Elegir la canción a mano">No está en {{if eq $.Espejo.Plataforma "spotify"}}Spotify{{else}}YouTube{{end}}</a>{{end}}
-        <form method="post" action="/g/{{$.Grupo.Codigo}}/escuchada/{{.Posicion}}"
-              hx-post="/g/{{$.Grupo.Codigo}}/escuchada/{{.Posicion}}" hx-target="#grupo" hx-swap="outerHTML"
+      {{if .Ventana}}
+      <ol class="canciones">
+        {{range .Ventana}}
+        <li>
+          {{template "cancion" .}}
+          {{if .SinCoincidencia}}<a class="etiqueta" href="/g/{{$.Grupo.Codigo}}/revision" title="Elegir la canción a mano">No está en {{if eq $.Espejo.Plataforma "spotify"}}Spotify{{else}}YouTube{{end}}</a>{{end}}
+          <form method="post" action="/g/{{$.Grupo.Codigo}}/escuchada/{{.Posicion}}"
+                hx-post="/g/{{$.Grupo.Codigo}}/escuchada/{{.Posicion}}" hx-target="#grupo" hx-swap="outerHTML"
+                hx-disabled-elt="find button">
+            <button type="submit" class="secundario" aria-label="Ya escuché «{{.Titulo}}»">Ya la escuché</button>
+          </form>
+        </li>
+        {{end}}
+      </ol>
+      {{else}}
+      <p class="nota">No tienes canciones por escuchar. Agrega una o espera a que alguien aporte.</p>
+      <div class="acciones-fila">
+        <button type="button" class="secundario" data-seccion-btn="agregar">Buscar canciones</button>
+        {{if gt .TotalPool 0}}
+        <form method="post" action="/g/{{.Grupo.Codigo}}/reiniciar-ventana"
+              hx-post="/g/{{.Grupo.Codigo}}/reiniciar-ventana" hx-target="#grupo" hx-swap="outerHTML"
               hx-disabled-elt="find button">
-          <button type="submit" class="secundario" aria-label="Ya escuché «{{.Titulo}}»">Ya la escuché</button>
+          <button type="submit" class="secundario">Volver a empezar el pool</button>
         </form>
-      </li>
-      {{end}}
-    </ol>
-    {{else}}
-    <p class="nota">No tienes canciones por escuchar. Agrega una o espera a que alguien aporte.</p>
-    {{if gt .TotalPool 0}}
-    <form method="post" action="/g/{{.Grupo.Codigo}}/reiniciar-ventana"
-          hx-post="/g/{{.Grupo.Codigo}}/reiniciar-ventana" hx-target="#grupo" hx-swap="outerHTML"
-          hx-disabled-elt="find button" class="acciones">
-      <button type="submit" class="secundario">Volver a empezar el pool</button>
-    </form>
-    {{end}}
-    {{end}}
-  </section>
-
-  {{if or .YouTubeDisponible .SpotifyDisponible}}{{template "plataformas" .}}{{end}}
-
-  {{if .Despues}}
-  <section class="tarjeta">
-    <h2>Después</h2>
-    <ol class="canciones tenue">
-      {{range .Despues}}<li>{{template "cancion" .}}</li>{{end}}
-    </ol>
-  </section>
-  {{end}}
-
-  {{if .MisPendientes}}
-  <section class="tarjeta">
-    <h2>Tus aportes en cola</h2>
-    <p class="nota">Puedes quitarlos mientras no hayan entrado a la ventana de nadie.</p>
-    <ul class="canciones">
-      {{range .MisPendientes}}
-      <li>
-        {{template "cancion" .}}
-        <form method="post" action="/g/{{$.Grupo.Codigo}}/aportes/{{.AporteID}}/eliminar"
-              hx-post="/g/{{$.Grupo.Codigo}}/aportes/{{.AporteID}}/eliminar" hx-target="#grupo" hx-swap="outerHTML"
-              hx-confirm="¿Quitar «{{.Titulo}}» del pool?">
-          <button type="submit" class="secundario" aria-label="Quitar «{{.Titulo}}»">Quitar</button>
-        </form>
-      </li>
-      {{end}}
-    </ul>
-  </section>
-  {{end}}
-
-  <section class="tarjeta">
-    <h2>Grupo</h2>
-    {{if .PorRevisar}}<p><a href="/g/{{.Grupo.Codigo}}/revision">{{.PorRevisar}} {{if eq .PorRevisar 1}}canción por revisar{{else}}canciones por revisar{{end}}</a></p>{{end}}
-    <ul class="miembros">
-      {{range .Miembros}}
-      <li>{{.Nombre}}{{if .EsYo}} (tú){{end}}
-        <span class="nota">· {{.Pendientes}} en cola · {{.Escuchadas}} escuchadas</span></li>
-      {{end}}
-    </ul>
-    <div class="campo">
-      <span>Link de invitación</span>
-      <div class="fila-invitar">
-        <input type="text" readonly value="{{.InvitarURL}}" onfocus="this.select()" aria-label="Link de invitación">
-        <button type="button" class="secundario" data-copiar="{{.InvitarURL}}">Copiar</button>
-        <button type="button" class="secundario" data-compartir-url="{{.InvitarURL}}" data-compartir-titulo="Únete a {{.Grupo.Nombre}} en Multiparty" hidden>Compartir</button>
+        {{end}}
       </div>
-    </div>
-    <form method="post" action="/g/{{.Grupo.Codigo}}/preferencia"
-          hx-post="/g/{{.Grupo.Codigo}}/preferencia" hx-target="#grupo" hx-swap="outerHTML" hx-trigger="change">
-      <label class="campo">Abrir las canciones en
-        <select name="plataforma">
-          {{range .Plataformas}}
-          <option value="{{.Clave}}"{{if eq .Clave $.Yo.PlataformaLinks}} selected{{end}}>{{.Nombre}}</option>
-          {{end}}
-        </select>
-      </label>
-      <noscript><button type="submit">Guardar</button></noscript>
-    </form>
+      {{end}}
+    </section>
 
-    <details class="ajustes-grupo">
-      <summary>Administrar grupo</summary>
-      <div class="ajustes-cuerpo">
-        <form method="post" action="/g/{{.Grupo.Codigo}}/renombrar"
-              hx-post="/g/{{.Grupo.Codigo}}/renombrar" hx-target="#grupo" hx-swap="outerHTML"
-              class="fila-form">
-          <input type="text" name="nombre" required maxlength="60" value="{{.Grupo.Nombre}}" aria-label="Nuevo nombre del grupo">
-          <button type="submit" class="secundario">Renombrar</button>
+    {{if .Despues}}
+    <section class="tarjeta">
+      <h2>Después</h2>
+      <ol class="canciones tenue">
+        {{range .Despues}}<li>{{template "cancion" .}}</li>{{end}}
+      </ol>
+    </section>
+    {{end}}
+
+    {{if .MisPendientes}}
+    <section class="tarjeta">
+      <h2>Tus aportes en cola</h2>
+      <p class="nota">Puedes quitarlos mientras no hayan entrado a la ventana de nadie.</p>
+      <ul class="canciones">
+        {{range .MisPendientes}}
+        <li>
+          {{template "cancion" .}}
+          <form method="post" action="/g/{{$.Grupo.Codigo}}/aportes/{{.AporteID}}/eliminar"
+                hx-post="/g/{{$.Grupo.Codigo}}/aportes/{{.AporteID}}/eliminar" hx-target="#grupo" hx-swap="outerHTML"
+                hx-confirm="¿Quitar «{{.Titulo}}» del pool?">
+            <button type="submit" class="secundario" aria-label="Quitar «{{.Titulo}}»">Quitar</button>
+          </form>
+        </li>
+        {{end}}
+      </ul>
+    </section>
+    {{end}}
+  </div>
+
+  <!-- SECCIÓN 2: AGREGAR (Buscador paginado, pegar link, importar lista) -->
+  <div class="pila seccion-panel" data-seccion-panel="agregar" hidden>
+    <section class="tarjeta" data-tabs>
+      <h2>Agregar música</h2>
+      <div class="tabs" role="tablist" aria-label="Cómo agregar canciones">
+        <button type="button" role="tab" class="tab{{if not .Enlace}} activa{{end}}" data-tab-target="buscar" aria-selected="{{if not .Enlace}}true{{else}}false{{end}}">Buscar</button>
+        <button type="button" role="tab" class="tab{{if .Enlace}} activa{{end}}" data-tab-target="link" aria-selected="{{if .Enlace}}true{{else}}false{{end}}">Pegar link</button>
+        <button type="button" role="tab" class="tab" data-tab-target="playlist" aria-selected="false">Lista completa</button>
+      </div>
+
+      <div data-tab-panel="buscar"{{if .Enlace}} hidden{{end}}>
+        <form class="buscador-form" data-codigo="{{.Grupo.Codigo}}" data-destino="pool">
+          <input type="hidden" name="fuente" value="universal">
+          <div class="fila-form">
+            <input type="search" name="q" required maxlength="120" autocomplete="off"
+                   placeholder="Busca una canción o artista…"
+                   aria-label="Buscar canción por nombre">
+            <button type="submit">Buscar</button>
+          </div>
+          <div class="pills-fuente" aria-label="Fuente de búsqueda">
+            <button type="button" class="pill activa" data-fuente-btn="universal">Universal</button>
+            {{if .YouTubeDisponible}}<button type="button" class="pill" data-fuente-btn="youtube">YouTube</button>{{end}}
+            {{if .SpotifyDisponible}}<button type="button" class="pill" data-fuente-btn="spotify">Spotify</button>{{end}}
+          </div>
         </form>
-        <div class="acciones-fila">
-          <form method="post" action="/g/{{.Grupo.Codigo}}/regenerar-codigo"
-                onsubmit="return confirm('¿Generar un nuevo link de invitación? El anterior dejará de funcionar.')">
-            <button type="submit" class="secundario">Regenerar link</button>
-          </form>
-          <form method="post" action="/g/{{.Grupo.Codigo}}/salir"
-                onsubmit="return confirm('¿Salir de «{{.Grupo.Nombre}}»?')">
-            <button type="submit" class="secundario peligro">Salir del grupo</button>
-          </form>
+        <p class="nota estado-busqueda" hidden></p>
+        <ul class="canciones resultados-busqueda"></ul>
+        <nav class="paginacion" aria-label="Páginas de resultados" hidden></nav>
+      </div>
+
+      <div data-tab-panel="link"{{if not .Enlace}} hidden{{end}}>
+        <form class="fila-form" method="post" action="/g/{{.Grupo.Codigo}}/aportes"
+              hx-post="/g/{{.Grupo.Codigo}}/aportes" hx-target="#grupo" hx-swap="outerHTML"
+              hx-disabled-elt="find button">
+          <input type="url" name="enlace" required value="{{.Enlace}}"
+                 placeholder="Pega el link de una canción o playlist"
+                 aria-label="Link de una canción de cualquier plataforma">
+          <button type="submit">Agregar</button>
+        </form>
+      </div>
+
+      <div data-tab-panel="playlist" hidden>
+        <form class="formulario-compacto" method="post" action="/g/{{.Grupo.Codigo}}/importar-link"
+              hx-post="/g/{{.Grupo.Codigo}}/importar-link" hx-target="#grupo" hx-swap="outerHTML"
+              hx-disabled-elt="find button">
+          <div class="fila-form">
+            <input type="url" name="enlace" required
+                   placeholder="Link de playlist (YouTube, Spotify o Deezer)"
+                   aria-label="Link de playlist completa">
+            <button type="submit">Mezclar lista</button>
+          </div>
+          <label class="opcion-check">
+            <input type="checkbox" name="mezclar" value="1" checked>
+            <span>Mezclar en orden aleatorio (hasta 50 canciones)</span>
+          </label>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- SECCIÓN 3: AJUSTES (Apps conectadas, miembros, invitación y administración) -->
+  <div class="pila seccion-panel" data-seccion-panel="ajustes" hidden>
+    {{if or .YouTubeDisponible .SpotifyDisponible}}{{template "plataformas" .}}{{end}}
+
+    <section class="tarjeta">
+      <h2>Grupo y miembros</h2>
+      {{if .PorRevisar}}<p><a href="/g/{{.Grupo.Codigo}}/revision">{{.PorRevisar}} {{if eq .PorRevisar 1}}canción por revisar{{else}}canciones por revisar{{end}}</a></p>{{end}}
+      <ul class="miembros">
+        {{range .Miembros}}
+        <li>{{.Nombre}}{{if .EsYo}} (tú){{end}}
+          <span class="nota">· {{.Pendientes}} en cola · {{.Escuchadas}} escuchadas</span></li>
+        {{end}}
+      </ul>
+      <div class="campo">
+        <span>Link de invitación</span>
+        <div class="fila-invitar">
+          <input type="text" readonly value="{{.InvitarURL}}" onfocus="this.select()" aria-label="Link de invitación">
+          <button type="button" class="secundario" data-copiar="{{.InvitarURL}}">Copiar</button>
+          <button type="button" class="secundario" data-compartir-url="{{.InvitarURL}}" data-compartir-titulo="Únete a {{.Grupo.Nombre}} en Multiparty" hidden>Compartir</button>
         </div>
       </div>
-    </details>
-  </section>
+      <form method="post" action="/g/{{.Grupo.Codigo}}/preferencia"
+            hx-post="/g/{{.Grupo.Codigo}}/preferencia" hx-target="#grupo" hx-swap="outerHTML" hx-trigger="change">
+        <label class="campo">Abrir las canciones en
+          <select name="plataforma">
+            {{range .Plataformas}}
+            <option value="{{.Clave}}"{{if eq .Clave $.Yo.PlataformaLinks}} selected{{end}}>{{.Nombre}}</option>
+            {{end}}
+          </select>
+        </label>
+        <noscript><button type="submit">Guardar</button></noscript>
+      </form>
+
+      <details class="ajustes-grupo">
+        <summary>Administrar grupo</summary>
+        <div class="ajustes-cuerpo">
+          <form method="post" action="/g/{{.Grupo.Codigo}}/renombrar"
+                hx-post="/g/{{.Grupo.Codigo}}/renombrar" hx-target="#grupo" hx-swap="outerHTML"
+                class="fila-form">
+            <input type="text" name="nombre" required maxlength="60" value="{{.Grupo.Nombre}}" aria-label="Nuevo nombre del grupo">
+            <button type="submit" class="secundario">Renombrar</button>
+          </form>
+          <div class="acciones-fila">
+            <form method="post" action="/g/{{.Grupo.Codigo}}/regenerar-codigo"
+                  onsubmit="return confirm('¿Generar un nuevo link de invitación? El anterior dejará de funcionar.')">
+              <button type="submit" class="secundario">Regenerar link</button>
+            </form>
+            <form method="post" action="/g/{{.Grupo.Codigo}}/salir"
+                  onsubmit="return confirm('¿Salir de «{{.Grupo.Nombre}}»?')">
+              <button type="submit" class="secundario peligro">Salir del grupo</button>
+            </form>
+          </div>
+        </div>
+      </details>
+    </section>
+  </div>
 </div>
 {{end}}
 
@@ -267,7 +303,7 @@
   {{if .Portada}}<img src="{{.Portada}}" alt="" width="48" height="48" loading="lazy">{{else}}<div class="portada-vacia" aria-hidden="true"></div>{{end}}
   <div class="info">
     <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Titulo}}</a>
-    <span class="nota">{{.Artista}} · {{if .EsMio}}tuya{{else}}de {{.Por}}{{end}}</span>
+    <span class="nota">{{if .Artista}}{{.Artista}} · {{end}}{{if .EsMio}}tuya{{else}}de {{.Por}}{{end}}</span>
   </div>
 </div>
 {{end}}

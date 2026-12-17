@@ -8,15 +8,16 @@
   <link rel="icon" href="/static/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/static/icono.svg">
   <link rel="manifest" href="/static/manifest.webmanifest">
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css?v=4">
   <script src="/static/htmx-2.0.4.min.js" defer></script>
-  <script src="/static/buscar.js" defer></script>
+  <script src="/static/buscar.js?v=4" defer></script>
 </head>
 <body>
   <header class="barra">
     <a href="/" class="marca">Multiparty</a>
     <nav class="barra-usuario">
       {{if .Sesion.Autenticado}}
+        <a href="/" class="enlace-barra">Grupos</a>
         <a href="/perfil" class="enlace-barra" title="Mi perfil">{{.Sesion.Nombre}}</a>
         <form method="post" action="/logout" class="en-linea">
           <button type="submit" class="secundario">Salir</button>

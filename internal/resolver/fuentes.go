@@ -128,19 +128,39 @@ type ResultadoBusqueda struct {
 
 // Buscar busca canciones por nombre en la API pública de Deezer (sin clave).
 func (r *Resolver) Buscar(ctx context.Context, consulta string, max int) ([]ResultadoBusqueda, error) {
+	res, _, err := r.BuscarPaginado(ctx, consulta, max, 0)
+	return res, err
+}
+
+// BuscarPaginado busca canciones en Deezer con desplazamiento (index) y límite,
+// indicando si existen más resultados en la siguiente página.
+func (r *Resolver) BuscarPaginado(ctx context.Context, consulta string, limite, offset int) ([]ResultadoBusqueda, bool, error) {
 	consulta = strings.TrimSpace(consulta)
 	if consulta == "" {
-		return nil, nil
+		return nil, false, nil
 	}
-	lista, err := r.deezerBuscar(ctx, consulta)
-	if err != nil {
-		return nil, err
+	if limite <= 0 || limite > 10 {
+		limite = 5
 	}
-	if max <= 0 || max > len(lista) {
-		max = len(lista)
+	if offset < 0 {
+		offset = 0
 	}
-	out := make([]ResultadoBusqueda, 0, max)
-	for _, d := range lista[:max] {
+	var res struct {
+		Data  []deezerTrack `json:"data"`
+		Total int           `json:"total"`
+		Next  string        `json:"next"`
+	}
+	q := url.Values{
+		"q":     {consulta},
+		"limit": {strconv.Itoa(limite)},
+		"index": {strconv.Itoa(offset)},
+	}
+	if err := r.json(ctx, r.base.deezer+"/search?"+q.Encode(), &res); err != nil {
+		return nil, false, err
+	}
+	out := make([]ResultadoBusqueda, 0, len(res.Data))
+	for _, t := range res.Data {
+		d := t.datos()
 		out = append(out, ResultadoBusqueda{
 			Titulo:     d.titulo,
 			Artista:    d.artista,
@@ -150,7 +170,8 @@ func (r *Resolver) Buscar(ctx context.Context, consulta string, max int) ([]Resu
 			Plataforma: "deezer",
 		})
 	}
-	return out, nil
+	hayMas := res.Next != "" || (res.Total > 0 && offset+len(out) < res.Total)
+	return out, hayMas, nil
 }
 
 // PlaylistDeezer lee hasta max canciones de una playlist pública de Deezer.

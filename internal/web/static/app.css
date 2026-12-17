@@ -472,6 +472,113 @@ button.secundario.peligro {
 }
 .reaccion-btn { font-size: 0.95rem; padding: 4px 10px; }
 
+/* Encabezado compacto del grupo y barra de navegación principal tipo app */
+.grupo-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 2px 2px 0;
+}
+.grupo-resumen p { margin: 2px 0 0; }
+
+.nav-app {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--radio);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  box-shadow: var(--sombra);
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--tenue);
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 160ms var(--curva), color 160ms ease, transform 120ms var(--curva);
+}
+.nav-item:hover {
+  background: var(--superficie-suave);
+  color: var(--texto);
+}
+.nav-item.activa {
+  background: var(--acento-suave);
+  color: var(--acento);
+}
+.nav-item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.aviso-toast {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  box-shadow: var(--sombra);
+}
+
+.seccion-panel { animation: aparecer 200ms var(--curva) both; }
+
+/* Paginación del buscador */
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--borde);
+}
+
+/* En celular, la navegación principal se fija abajo como app nativa */
+@media (max-width: 640px) {
+  .con-nav-app { padding-bottom: 76px; }
+  .nav-app {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    border-radius: 0;
+    border: 0;
+    border-top: 1px solid var(--borde);
+    background: var(--barra-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 20px -12px rgba(0, 0, 0, 0.25);
+  }
+  .nav-item {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 4px;
+    font-size: 0.72rem;
+  }
+  .nav-item svg { width: 20px; height: 20px; }
+}
+
 @keyframes flotar-reaccion {
   0% { opacity: 0; transform: translateY(10px) scale(0.85); }
   15% { opacity: 1; transform: translateY(0) scale(1); }

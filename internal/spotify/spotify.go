@@ -324,15 +324,29 @@ func (c *Client) ItemsDePlaylist(ctx context.Context, playlistID string, max int
 // Buscar busca canciones (máximo MaxBusqueda resultados). Acepta filtros de
 // Spotify como isrc:XXXX o track:"…" artist:"…".
 func (c *Client) Buscar(ctx context.Context, consulta string, limite int) ([]Track, error) {
+	res, _, err := c.BuscarPaginado(ctx, consulta, limite, 0)
+	return res, err
+}
+
+// BuscarPaginado busca canciones con offset y devuelve si hay página siguiente.
+func (c *Client) BuscarPaginado(ctx context.Context, consulta string, limite, offset int) ([]Track, bool, error) {
 	limite = min(max(limite, 1), MaxBusqueda)
+	if offset < 0 {
+		offset = 0
+	}
 	var r struct {
 		Tracks struct {
 			Items []trackJSON `json:"items"`
+			Total int         `json:"total"`
+			Next  *string     `json:"next"`
 		} `json:"tracks"`
 	}
 	q := url.Values{"q": {consulta}, "type": {"track"}, "limit": {strconv.Itoa(limite)}}
+	if offset > 0 {
+		q.Set("offset", strconv.Itoa(offset))
+	}
 	if err := c.llamar(ctx, http.MethodGet, "/search", q, nil, &r); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var out []Track
 	for _, tj := range r.Tracks.Items {
@@ -340,7 +354,8 @@ func (c *Client) Buscar(ctx context.Context, consulta string, limite int) ([]Tra
 			out = append(out, t)
 		}
 	}
-	return out, nil
+	hayMas := (r.Tracks.Next != nil && *r.Tracks.Next != "") || (r.Tracks.Total > 0 && offset+len(out) < r.Tracks.Total)
+	return out, hayMas, nil
 }
 
 // Escuchadas devuelve las canciones escuchadas después de desde (máximo 50).

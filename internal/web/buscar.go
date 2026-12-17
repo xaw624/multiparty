@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,9 +18,11 @@ import (
 // buscadorPublico es la interfaz opcional que implementa *resolver.Resolver
 // para buscar canciones sin clave y leer playlists públicas de Deezer.
 type buscadorPublico interface {
-	Buscar(ctx context.Context, consulta string, max int) ([]resolver.ResultadoBusqueda, error)
+	BuscarPaginado(ctx context.Context, consulta string, limite, offset int) ([]resolver.ResultadoBusqueda, bool, error)
 	PlaylistDeezer(ctx context.Context, playlistID string, max int) ([]pool.CancionResuelta, error)
 }
+
+const tamPaginaBusqueda = 5
 
 type resultadoBusquedaJSON struct {
 	Titulo     string `json:"titulo"`
@@ -50,20 +53,28 @@ func (s *Server) buscarCanciones(w http.ResponseWriter, r *http.Request) {
 	if fuente == "" || fuente == "auto" {
 		fuente = s.fuenteBusquedaPorDefecto(r.Context(), uid)
 	}
+	pagina, _ := strconv.Atoi(r.URL.Query().Get("pagina"))
+	if pagina < 1 {
+		pagina = 1
+	}
+	if pagina > 10 {
+		pagina = 10
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
 	var resultados []resultadoBusquedaJSON
+	var hayMas bool
 	var err error
 
 	switch fuente {
 	case "youtube":
-		resultados, err = s.buscarEnYouTube(ctx, uid, q)
+		resultados, hayMas, err = s.buscarEnYouTube(ctx, uid, q, pagina)
 	case "spotify":
-		resultados, err = s.buscarEnSpotify(ctx, uid, q)
+		resultados, hayMas, err = s.buscarEnSpotify(ctx, uid, q, pagina)
 	case "universal":
-		resultados, err = s.buscarUniversal(ctx, q)
+		resultados, hayMas, err = s.buscarUniversal(ctx, q, pagina)
 	default:
 		escribirJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Fuente de búsqueda desconocida."})
 		return
@@ -76,6 +87,8 @@ func (s *Server) buscarCanciones(w http.ResponseWriter, r *http.Request) {
 	escribirJSON(w, http.StatusOK, map[string]any{
 		"ok":         true,
 		"fuente":     fuente,
+		"pagina":     pagina,
+		"hay_mas":    hayMas,
 		"resultados": resultados,
 	})
 }
@@ -89,34 +102,37 @@ func (s *Server) fuenteBusquedaPorDefecto(ctx context.Context, uid int64) string
 	return "universal"
 }
 
-func (s *Server) buscarEnYouTube(ctx context.Context, uid int64, q string) ([]resultadoBusquedaJSON, error) {
+func (s *Server) buscarEnYouTube(ctx context.Context, uid int64, q string, pagina int) ([]resultadoBusquedaJSON, bool, error) {
 	if !s.con.Habilitada(conexion.YouTube) {
-		return nil, errors.New("YouTube no está configurado en el servidor.")
+		return nil, false, errors.New("YouTube no está configurado en el servidor.")
 	}
 	ytUID := uid
 	if _, err := s.store.CuentaDe(ctx, uid, conexion.YouTube); err != nil {
 		otro, ok, errA := s.store.AlgunaCuenta(ctx, conexion.YouTube)
 		if errA != nil || !ok {
-			return nil, errors.New("Conecta una cuenta de YouTube para buscar en YouTube (o usa la búsqueda Universal).")
+			return nil, false, errors.New("Conecta una cuenta de YouTube para buscar en YouTube (o usa la búsqueda Universal).")
 		}
 		ytUID = otro
 	}
 	yt, guardar, err := s.con.YouTube(ctx, ytUID)
 	if err != nil {
-		return nil, errors.New(s.mensajePlataforma(ctx, ytUID, conexion.YouTube, err))
+		return nil, false, errors.New(s.mensajePlataforma(ctx, ytUID, conexion.YouTube, err))
 	}
 	defer guardar()
 
-	videos, err := yt.Buscar(ctx, q, 8)
-	if err != nil {
-		return nil, errors.New(s.mensajePlataforma(ctx, ytUID, conexion.YouTube, err))
+	if pagina > 3 {
+		return []resultadoBusquedaJSON{}, false, nil
 	}
-	out := make([]resultadoBusquedaJSON, 0, len(videos))
+	videos, err := yt.Buscar(ctx, q, 15)
+	if err != nil {
+		return nil, false, errors.New(s.mensajePlataforma(ctx, ytUID, conexion.YouTube, err))
+	}
+	todos := make([]resultadoBusquedaJSON, 0, len(videos))
 	for _, v := range videos {
 		if v.ID == "" {
 			continue
 		}
-		out = append(out, resultadoBusquedaJSON{
+		todos = append(todos, resultadoBusquedaJSON{
 			Titulo:     v.Titulo,
 			Artista:    strings.TrimSuffix(v.Canal, " - Topic"),
 			Portada:    "https://i.ytimg.com/vi/" + v.ID + "/mqdefault.jpg",
@@ -124,30 +140,40 @@ func (s *Server) buscarEnYouTube(ctx context.Context, uid int64, q string) ([]re
 			Plataforma: "youtube",
 		})
 	}
-	return out, nil
+	inicio := (pagina - 1) * tamPaginaBusqueda
+	if inicio >= len(todos) {
+		return []resultadoBusquedaJSON{}, false, nil
+	}
+	fin := inicio + tamPaginaBusqueda
+	hayMas := fin < len(todos)
+	if fin > len(todos) {
+		fin = len(todos)
+	}
+	return todos[inicio:fin], hayMas, nil
 }
 
-func (s *Server) buscarEnSpotify(ctx context.Context, uid int64, q string) ([]resultadoBusquedaJSON, error) {
+func (s *Server) buscarEnSpotify(ctx context.Context, uid int64, q string, pagina int) ([]resultadoBusquedaJSON, bool, error) {
 	if !s.con.Habilitada(conexion.Spotify) {
-		return nil, errors.New("Spotify no está configurado en el servidor.")
+		return nil, false, errors.New("Spotify no está configurado en el servidor.")
 	}
 	spUID := uid
 	if _, err := s.store.CuentaDe(ctx, uid, conexion.Spotify); err != nil {
 		otro, ok, errA := s.store.AlgunaCuenta(ctx, conexion.Spotify)
 		if errA != nil || !ok {
-			return nil, errors.New("Conecta una cuenta de Spotify para buscar en Spotify (o usa la búsqueda Universal).")
+			return nil, false, errors.New("Conecta una cuenta de Spotify para buscar en Spotify (o usa la búsqueda Universal).")
 		}
 		spUID = otro
 	}
 	sp, guardar, err := s.con.Spotify(ctx, spUID)
 	if err != nil {
-		return nil, errors.New(s.mensajePlataforma(ctx, spUID, conexion.Spotify, err))
+		return nil, false, errors.New(s.mensajePlataforma(ctx, spUID, conexion.Spotify, err))
 	}
 	defer guardar()
 
-	tracks, err := sp.Buscar(ctx, q, 8)
+	offset := (pagina - 1) * tamPaginaBusqueda
+	tracks, hayMas, err := sp.BuscarPaginado(ctx, q, tamPaginaBusqueda, offset)
 	if err != nil {
-		return nil, errors.New(s.mensajePlataforma(ctx, spUID, conexion.Spotify, err))
+		return nil, false, errors.New(s.mensajePlataforma(ctx, spUID, conexion.Spotify, err))
 	}
 	out := make([]resultadoBusquedaJSON, 0, len(tracks))
 	for _, t := range tracks {
@@ -160,17 +186,18 @@ func (s *Server) buscarEnSpotify(ctx context.Context, uid int64, q string) ([]re
 			Plataforma: "spotify",
 		})
 	}
-	return out, nil
+	return out, hayMas, nil
 }
 
-func (s *Server) buscarUniversal(ctx context.Context, q string) ([]resultadoBusquedaJSON, error) {
+func (s *Server) buscarUniversal(ctx context.Context, q string, pagina int) ([]resultadoBusquedaJSON, bool, error) {
 	b, ok := s.resolver.(buscadorPublico)
 	if !ok {
-		return nil, errors.New("El buscador universal no está disponible.")
+		return nil, false, errors.New("El buscador universal no está disponible.")
 	}
-	lista, err := b.Buscar(ctx, q, 8)
+	offset := (pagina - 1) * tamPaginaBusqueda
+	lista, hayMas, err := b.BuscarPaginado(ctx, q, tamPaginaBusqueda, offset)
 	if err != nil {
-		return nil, errors.New("No se pudo buscar en este momento. Intenta de nuevo.")
+		return nil, false, errors.New("No se pudo buscar en este momento. Intenta de nuevo.")
 	}
 	out := make([]resultadoBusquedaJSON, 0, len(lista))
 	for _, r := range lista {
@@ -183,7 +210,7 @@ func (s *Server) buscarUniversal(ctx context.Context, q string) ([]resultadoBusq
 			Plataforma: r.Plataforma,
 		})
 	}
-	return out, nil
+	return out, hayMas, nil
 }
 
 // importarPorLink importa hasta maxImportar canciones desde el link de una

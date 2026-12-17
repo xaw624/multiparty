@@ -1,9 +1,9 @@
-const CACHE = "multiparty-v2";
+const CACHE = "multiparty-v3";
 const ASSETS = [
-  "/static/app.css",
+  "/static/app.css?v=4",
   "/static/htmx-2.0.4.min.js",
-  "/static/buscar.js",
-  "/static/jam.js",
+  "/static/buscar.js?v=4",
+  "/static/jam.js?v=4",
   "/static/icono.svg",
   "/static/offline.html",
   "/static/manifest.webmanifest"

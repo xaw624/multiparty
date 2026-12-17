@@ -21,12 +21,12 @@ func TestBuscadorYouTubeYImportarPlaylistPorLink(t *testing.T) {
 	destino, _ := url.Parse(resp.Header.Get("Location"))
 	get(t, ana, e.app.URL+"/cuentas/youtube/callback?code=abc&state="+destino.Query().Get("state"))
 
-	// Buscar por nombre en YouTube devuelve JSON con link listo para agregar.
-	resp, cuerpo := get(t, ana, urlGrupo+"/buscar?q=Cancion+Uno&fuente=youtube")
+	// Buscar por nombre en YouTube devuelve JSON paginado con link listo para agregar.
+	resp, cuerpo := get(t, ana, urlGrupo+"/buscar?q=Cancion+Uno&fuente=youtube&pagina=1")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /buscar youtube: %d %s", resp.StatusCode, cuerpo)
 	}
-	debeContener(t, cuerpo, `"ok":true`, `"fuente":"youtube"`, "Canción Uno", "https://music.youtube.com/watch?v=v1")
+	debeContener(t, cuerpo, `"ok":true`, `"fuente":"youtube"`, `"pagina":1`, "Canción Uno", "https://music.youtube.com/watch?v=v1")
 
 	// Importar lista completa de YouTube por link con mezcla aleatoria.
 	resp, cuerpo = post(t, ana, urlGrupo+"/importar-link", url.Values{

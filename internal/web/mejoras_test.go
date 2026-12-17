@@ -235,7 +235,7 @@ func TestServiceWorkerYOffline(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Service-Worker-Allowed") != "/" {
 		t.Fatalf("GET /sw.js: %d, header=%q", resp.StatusCode, resp.Header.Get("Service-Worker-Allowed"))
 	}
-	debeContener(t, cuerpo, "multiparty-v2", "/static/offline.html")
+	debeContener(t, cuerpo, "multiparty-v3", "/static/offline.html")
 
 	resp, cuerpo = get(t, cliente(t), ts.URL+"/static/offline.html")
 	if resp.StatusCode != http.StatusOK {
