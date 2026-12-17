@@ -61,7 +61,9 @@ func (s sesiones) borrar(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// esHTTPS considera el proxy (Caddy) que termina TLS delante del servidor.
+// esHTTPS considera el proxy (Caddy, nginx o Cloudflare) que termina TLS delante del servidor.
 func esHTTPS(r *http.Request) bool {
-	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	return r.TLS != nil ||
+		r.Header.Get("X-Forwarded-Proto") == "https" ||
+		strings.Contains(r.Header.Get("CF-Visitor"), `"https"`)
 }

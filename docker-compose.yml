@@ -1,0 +1,28 @@
+services:
+  multiparty:
+    build: .
+    image: multiparty:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MULTIPARTY_ADDR: ":8080"
+      MULTIPARTY_DB: "/var/lib/multiparty/multiparty.db"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/var/lib/multiparty
+
+  # Opcional: Cloudflare Tunnel integrado.
+  # Si defines CLOUDFLARE_TUNNEL_TOKEN en .env, levanta ambos con:
+  #   docker compose --profile tunnel up -d --build
+  # En Cloudflare Zero Trust apunta tu subdominio a: http://multiparty:8080
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN}"
+    depends_on:
+      - multiparty
