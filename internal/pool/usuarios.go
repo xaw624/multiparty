@@ -99,3 +99,27 @@ func (s *Store) CuentasDeUsuario(ctx context.Context, usuarioID int64) ([]Cuenta
 	}
 	return out, rows.Err()
 }
+
+// ActualizarNombreUsuario cambia el nombre visible de un usuario.
+func (s *Store) ActualizarNombreUsuario(ctx context.Context, usuarioID int64, nombre string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE usuarios SET nombre = ? WHERE id = ?`, nombre, usuarioID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoEncontrado
+	}
+	return nil
+}
+
+// ActualizarPasswordHash guarda un nuevo hash de contraseña para el usuario.
+func (s *Store) ActualizarPasswordHash(ctx context.Context, usuarioID int64, passwordHash string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE usuarios SET password_hash = ? WHERE id = ?`, passwordHash, usuarioID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoEncontrado
+	}
+	return nil
+}

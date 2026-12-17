@@ -48,10 +48,7 @@ func (s *Server) conectar(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	volver := r.URL.Query().Get("volver")
-	if !rutaGrupo.MatchString(volver) {
-		volver = "/" // evita redirecciones abiertas
-	}
+	volver := rutaSegura(r.URL.Query().Get("volver"))
 	state := rand.Text()
 	verifier := oauth2.GenerateVerifier()
 	valor := strings.Join([]string{state, verifier, volver, p}, "|")
@@ -181,7 +178,7 @@ func (s *Server) leerCookieOAuth(r *http.Request) (state, verifier, volver, plat
 		return
 	}
 	partes := strings.Split(valor, "|")
-	if len(partes) != 4 || !(partes[2] == "/" || rutaGrupo.MatchString(partes[2])) {
+	if len(partes) != 4 || !(partes[2] == "/" || partes[2] == "/perfil" || rutaGrupo.MatchString(partes[2])) {
 		return
 	}
 	return partes[0], partes[1], partes[2], partes[3], true
@@ -195,10 +192,7 @@ func (s *Server) desconectar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid, _, ok := s.usuarioActual(r)
-	volver := r.FormValue("volver")
-	if !rutaGrupo.MatchString(volver) {
-		volver = "/"
-	}
+	volver := rutaSegura(r.FormValue("volver"))
 	if !ok {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return

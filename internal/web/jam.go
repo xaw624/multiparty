@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,30 +19,41 @@ import (
 	"github.com/xaw624/multiparty/internal/spotify"
 )
 
-// jamHub coordina las conexiones SSE de cada sala Jam en memoria.
+type jamEvento struct {
+	tipo  string // "estado" | "reaccion"
+	datos []byte
+}
+
+type jamSub struct {
+	uid    int64
+	nombre string
+	ch     chan jamEvento
+}
+
+// jamHub coordina las conexiones SSE, presencia y reacciones de cada sala Jam.
 type jamHub struct {
 	mu    sync.Mutex
-	salas map[int64]map[chan struct{}]struct{}
+	salas map[int64]map[*jamSub]struct{}
 }
 
 func nuevoJamHub() *jamHub {
-	return &jamHub{salas: map[int64]map[chan struct{}]struct{}{}}
+	return &jamHub{salas: map[int64]map[*jamSub]struct{}{}}
 }
 
-func (h *jamHub) suscribir(grupoID int64) (chan struct{}, func()) {
-	ch := make(chan struct{}, 1)
+func (h *jamHub) suscribir(grupoID, uid int64, nombre string) (*jamSub, func()) {
+	sub := &jamSub{uid: uid, nombre: nombre, ch: make(chan jamEvento, 8)}
 	h.mu.Lock()
 	if h.salas[grupoID] == nil {
-		h.salas[grupoID] = map[chan struct{}]struct{}{}
+		h.salas[grupoID] = map[*jamSub]struct{}{}
 	}
-	h.salas[grupoID][ch] = struct{}{}
+	h.salas[grupoID][sub] = struct{}{}
 	h.mu.Unlock()
 	h.notificar(grupoID)
 
 	cancelar := func() {
 		h.mu.Lock()
 		if subs := h.salas[grupoID]; subs != nil {
-			delete(subs, ch)
+			delete(subs, sub)
 			if len(subs) == 0 {
 				delete(h.salas, grupoID)
 			}
@@ -49,24 +61,56 @@ func (h *jamHub) suscribir(grupoID int64) (chan struct{}, func()) {
 		h.mu.Unlock()
 		h.notificar(grupoID)
 	}
-	return ch, cancelar
+	return sub, cancelar
 }
 
 func (h *jamHub) notificar(grupoID int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for ch := range h.salas[grupoID] {
+	ev := jamEvento{tipo: "estado"}
+	for sub := range h.salas[grupoID] {
 		select {
-		case ch <- struct{}{}:
+		case sub.ch <- ev:
 		default:
 		}
 	}
 }
 
-func (h *jamHub) oyentes(grupoID int64) int {
+func (h *jamHub) enviarReaccion(grupoID int64, usuario, emoji string) {
+	b, err := json.Marshal(map[string]string{"usuario": usuario, "emoji": emoji})
+	if err != nil {
+		return
+	}
+	ev := jamEvento{tipo: "reaccion", datos: b}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return len(h.salas[grupoID])
+	for sub := range h.salas[grupoID] {
+		select {
+		case sub.ch <- ev:
+		default:
+		}
+	}
+}
+
+func (h *jamHub) oyentesInfo(grupoID int64) (int, []string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	subs := h.salas[grupoID]
+	if len(subs) == 0 {
+		return 0, []string{}
+	}
+	vistos := map[int64]string{}
+	for sub := range subs {
+		vistos[sub.uid] = sub.nombre
+	}
+	nombres := make([]string, 0, len(vistos))
+	for _, n := range vistos {
+		if n != "" {
+			nombres = append(nombres, n)
+		}
+	}
+	sort.Strings(nombres)
+	return len(subs), nombres
 }
 
 type jamItemJSON struct {
@@ -84,10 +128,12 @@ type jamItemJSON struct {
 
 type jamPayload struct {
 	Sonando        bool          `json:"sonando"`
+	AutoPool       bool          `json:"auto_pool"`
 	PosicionMS     int           `json:"posicion_ms"`
 	ServidorMS     int64         `json:"servidor_ms"`
 	ActualizadoPor string        `json:"actualizado_por"`
 	Oyentes        int           `json:"oyentes"`
+	OyentesLista   []string      `json:"oyentes_lista"`
 	Actual         *jamItemJSON  `json:"actual"`
 	Cola           []jamItemJSON `json:"cola"`
 	Historial      []jamItemJSON `json:"historial"`
@@ -123,12 +169,15 @@ func (s *Server) construirJamPayload(ctx context.Context, grupoID, usuarioID int
 		return jamPayload{}, err
 	}
 	ahora := time.Now().UTC()
+	oyentes, lista := s.jam.oyentesInfo(grupoID)
 	p := jamPayload{
 		Sonando:        est.Sonando,
+		AutoPool:       est.AutoPool,
 		PosicionMS:     est.PosicionEn(ahora),
 		ServidorMS:     ahora.UnixMilli(),
 		ActualizadoPor: est.ActualizadoPor,
-		Oyentes:        s.jam.oyentes(grupoID),
+		Oyentes:        oyentes,
+		OyentesLista:   lista,
 		Cola:           make([]jamItemJSON, 0, len(est.Cola)),
 		Historial:      make([]jamItemJSON, 0, len(est.Historial)),
 	}
@@ -193,7 +242,8 @@ func (s *Server) jamEventos(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 
-	ch, cancelar := s.jam.suscribir(g.ID)
+	nombre, _ := s.store.NombreUsuario(r.Context(), uid)
+	sub, cancelar := s.jam.suscribir(g.ID, uid, nombre)
 	defer cancelar()
 
 	enviar := func() bool {
@@ -223,7 +273,14 @@ func (s *Server) jamEventos(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
-		case <-ch:
+		case ev := <-sub.ch:
+			if ev.tipo == "reaccion" {
+				if _, err := fmt.Fprintf(w, "event: reaccion\ndata: %s\n\n", ev.datos); err != nil {
+					return
+				}
+				flusher.Flush()
+				continue
+			}
 			if !enviar() {
 				return
 			}
@@ -234,6 +291,25 @@ func (s *Server) jamEventos(w http.ResponseWriter, r *http.Request) {
 			flusher.Flush()
 		}
 	}
+}
+
+var reaccionesPermitidas = map[string]bool{
+	"🔥": true, "❤️": true, "👏": true, "🕺": true,
+}
+
+func (s *Server) jamReaccion(w http.ResponseWriter, r *http.Request) {
+	g, uid, ok := s.requerirMiembro(w, r)
+	if !ok {
+		return
+	}
+	emoji := strings.TrimSpace(r.FormValue("emoji"))
+	if !reaccionesPermitidas[emoji] {
+		escribirJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Reacción no válida."})
+		return
+	}
+	nombre, _ := s.store.NombreUsuario(r.Context(), uid)
+	s.jam.enviarReaccion(g.ID, nombre, emoji)
+	escribirJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) jamAgregar(w http.ResponseWriter, r *http.Request) {

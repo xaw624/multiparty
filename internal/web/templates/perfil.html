@@ -1,0 +1,72 @@
+{{define "title"}}Mi perfil · Multiparty{{end}}
+
+{{define "content"}}
+<div class="pila">
+  <section class="tarjeta">
+    <p><a href="/">← Volver al inicio</a></p>
+    <h1>Mi perfil</h1>
+    {{with .Sesion.Email}}<p class="nota">{{.}}</p>{{end}}
+    {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+    {{with .Mensaje}}<p class="ok" role="status">{{.}}</p>{{end}}
+  </section>
+
+  <section class="tarjeta">
+    <h2>Nombre visible</h2>
+    <form method="post" action="/perfil/nombre" class="formulario">
+      <label>Cómo apareces en tus grupos
+        <input type="text" name="nombre" required maxlength="40" value="{{.Sesion.Nombre}}" autocomplete="name">
+      </label>
+      <button type="submit">Guardar nombre</button>
+    </form>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Cambiar contraseña</h2>
+    <form method="post" action="/perfil/contrasena" class="formulario">
+      <label>Contraseña actual
+        <input type="password" name="actual" required autocomplete="current-password">
+      </label>
+      <label>Nueva contraseña
+        <input type="password" name="nueva" required minlength="8" maxlength="128" autocomplete="new-password">
+        <span class="nota">Mínimo 8 caracteres.</span>
+      </label>
+      <button type="submit">Actualizar contraseña</button>
+    </form>
+  </section>
+
+  {{if or .YouTubeDisponible .SpotifyDisponible}}
+  <section class="tarjeta">
+    <h2>Cuentas conectadas</h2>
+    <p class="nota">Vincula tus servicios para sincronizar playlists espejo, importar listas y escuchar en la Jam.</p>
+    {{if .SpotifyDisponible}}
+    <div class="plataforma">
+      <h3>Spotify</h3>
+      {{if .CuentaSpotify.Conectada}}
+      <p class="nota">Conectado como <strong>{{.CuentaSpotify.Nombre}}</strong></p>
+      <form method="post" action="/cuentas/spotify/desconectar">
+        <input type="hidden" name="volver" value="/perfil">
+        <button type="submit" class="secundario">Desconectar Spotify</button>
+      </form>
+      {{else}}
+      <a class="boton" href="/cuentas/spotify/conectar?volver=/perfil">Conectar Spotify</a>
+      {{end}}
+    </div>
+    {{end}}
+    {{if .YouTubeDisponible}}
+    <div class="plataforma">
+      <h3>YouTube Music</h3>
+      {{if .CuentaYouTube.Conectada}}
+      <p class="nota">Conectado como <strong>{{.CuentaYouTube.Nombre}}</strong></p>
+      <form method="post" action="/cuentas/youtube/desconectar">
+        <input type="hidden" name="volver" value="/perfil">
+        <button type="submit" class="secundario">Desconectar YouTube</button>
+      </form>
+      {{else}}
+      <a class="boton" href="/cuentas/youtube/conectar?volver=/perfil">Conectar YouTube</a>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}

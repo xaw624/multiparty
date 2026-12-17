@@ -14,6 +14,7 @@
         <p class="nota estado-vivo-fila">
           <span id="jam-conexion" class="etiqueta etiqueta-viva"><span class="punto-vivo" aria-hidden="true"></span><span>Conectando…</span></span>
           <span id="jam-oyentes" class="etiqueta">0 en la sala</span>
+          <span id="jam-participantes" class="jam-participantes"></span>
         </p>
       </div>
       <a class="boton secundario-enlace" href="/g/{{.Grupo.Codigo}}">← Pool</a>
@@ -22,7 +23,8 @@
     <p id="jam-error" class="error" role="alert" hidden></p>
   </section>
 
-  <section class="tarjeta">
+  <section class="tarjeta tarjeta-reproductor">
+    <div id="jam-reacciones-flotantes" class="reacciones-flotantes" aria-hidden="true"></div>
     <div class="titulo-sonando">
       <h2>Sonando ahora</h2>
       <span id="jam-ecualizador" class="ecualizador" hidden aria-hidden="true"><i></i><i></i><i></i></span>
@@ -53,6 +55,14 @@
         <button id="btn-siguiente" type="button" class="secundario">Siguiente ⏭</button>
         <button id="btn-activar-audio" type="button" class="secundario" hidden>Activar audio sincronizado</button>
         <a id="jam-abrir-app" class="boton secundario-enlace" href="#" target="_blank" rel="noopener" hidden>Abrir en mi app</a>
+      </div>
+
+      <div class="reacciones-barra" aria-label="Reacciones en vivo">
+        <button type="button" class="pill reaccion-btn" data-reaccion="🔥">🔥</button>
+        <button type="button" class="pill reaccion-btn" data-reaccion="❤️">❤️</button>
+        <button type="button" class="pill reaccion-btn" data-reaccion="👏">👏</button>
+        <button type="button" class="pill reaccion-btn" data-reaccion="🕺">🕺</button>
+        <button id="btn-auto-pool" type="button" class="pill" title="Seguir con canciones del pool cuando termine la cola">Auto-pool: No</button>
       </div>
 
       <div class="jam-modo">

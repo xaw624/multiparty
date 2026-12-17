@@ -49,10 +49,10 @@ func (s *Server) sesionActual(r *http.Request) sesionVista {
 	}
 }
 
-// rutaSegura permite volver solo al inicio o a una ruta de grupo, evitando
-// redirecciones abiertas a otros dominios o rutas arbitrarias.
+// rutaSegura permite volver solo al inicio, al perfil o a una ruta de grupo,
+// evitando redirecciones abiertas a otros dominios o rutas arbitrarias.
 func rutaSegura(volver string) string {
-	if volver == "/" || rutaGrupo.MatchString(volver) {
+	if volver == "/" || volver == "/perfil" || rutaGrupo.MatchString(volver) {
 		return volver
 	}
 	return "/"
@@ -97,6 +97,13 @@ func (s *Server) loginEnviar(w http.ResponseWriter, r *http.Request) {
 	email := pool.NormalizarEmail(r.FormValue("email"))
 	pass := r.FormValue("password")
 
+	if !s.limAuth.permitir(r) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusTooManyRequests)
+		s.render(w, "login.html", datosAuth{Email: email, Volver: volver, Error: "Demasiados intentos seguidos. Espera unos minutos y vuelve a intentar."})
+		return
+	}
+
 	if email == "" || pass == "" {
 		s.render(w, "login.html", datosAuth{Email: email, Volver: volver, Error: "Escribe tu correo y contraseña."})
 		return
@@ -138,6 +145,12 @@ func (s *Server) registroEnviar(w http.ResponseWriter, r *http.Request) {
 			Volver: volver,
 			Error:  msg,
 		})
+	}
+	if !s.limAuth.permitir(r) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusTooManyRequests)
+		fallar("Demasiados intentos seguidos. Espera unos minutos y vuelve a intentar.")
+		return
 	}
 	if !okNombre {
 		fallar("Tu nombre debe tener entre 1 y 40 caracteres.")

@@ -8,6 +8,55 @@
     return `${m}:${s < 10 ? "0" : ""}${s}`;
   }
 
+  // Registro del Service Worker (PWA) y banner de estado sin conexión.
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+  const avisoOffline = document.getElementById("aviso-offline");
+  function actualizarRed() {
+    if (avisoOffline) avisoOffline.hidden = navigator.onLine !== false;
+  }
+  window.addEventListener("online", actualizarRed);
+  window.addEventListener("offline", actualizarRed);
+  actualizarRed();
+
+  // Mostrar botones "Compartir" cuando el navegador soporta Web Share API.
+  function revelarCompartir() {
+    if (!navigator.share) return;
+    document.querySelectorAll("[data-compartir-url]").forEach((b) => { b.hidden = false; });
+  }
+  revelarCompartir();
+  document.addEventListener("htmx:afterSwap", revelarCompartir);
+
+  // Copiar link al portapapeles en 1 toque.
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-copiar]");
+    if (!btn) return;
+    const texto = btn.dataset.copiar;
+    try {
+      await navigator.clipboard.writeText(texto);
+      const prev = btn.textContent;
+      btn.textContent = "Copiado ✓";
+      setTimeout(() => { btn.textContent = prev; }, 1800);
+    } catch (_) {
+      window.prompt("Copia el link:", texto);
+    }
+  });
+
+  // Compartir nativo (WhatsApp, Telegram, etc. en móvil).
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-compartir-url]");
+    if (!btn || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: btn.dataset.compartirTitulo || "Multiparty",
+        url: btn.dataset.compartirUrl,
+      });
+    } catch (_) {}
+  });
+
   // Cambio de pestañas minimalistas (.tabs / .tab-panel).
   document.addEventListener("click", (e) => {
     const tab = e.target.closest("[data-tab-target]");

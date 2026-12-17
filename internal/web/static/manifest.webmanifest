@@ -1,14 +1,15 @@
 {
+  "id": "/",
   "name": "Multiparty",
   "short_name": "Multiparty",
-  "description": "Playlist compartida: cada quien la escucha en su app.",
+  "description": "Playlist compartida y Jam en vivo entre plataformas.",
   "lang": "es",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#141416",
-  "theme_color": "#5b4bdb",
+  "background_color": "#0e0e11",
+  "theme_color": "#5d4ee6",
   "icons": [
-    {"src": "/static/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+    {"src": "/static/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
   ]
 }

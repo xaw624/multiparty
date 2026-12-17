@@ -88,6 +88,13 @@
     </ol>
     {{else}}
     <p class="nota">No tienes canciones por escuchar. Agrega una o espera a que alguien aporte.</p>
+    {{if gt .TotalPool 0}}
+    <form method="post" action="/g/{{.Grupo.Codigo}}/reiniciar-ventana"
+          hx-post="/g/{{.Grupo.Codigo}}/reiniciar-ventana" hx-target="#grupo" hx-swap="outerHTML"
+          hx-disabled-elt="find button" class="acciones">
+      <button type="submit" class="secundario">Volver a empezar el pool</button>
+    </form>
+    {{end}}
     {{end}}
   </section>
 
@@ -130,9 +137,14 @@
         <span class="nota">· {{.Pendientes}} en cola · {{.Escuchadas}} escuchadas</span></li>
       {{end}}
     </ul>
-    <label class="campo">Link de invitación
-      <input type="text" readonly value="{{.InvitarURL}}" onfocus="this.select()">
-    </label>
+    <div class="campo">
+      <span>Link de invitación</span>
+      <div class="fila-invitar">
+        <input type="text" readonly value="{{.InvitarURL}}" onfocus="this.select()" aria-label="Link de invitación">
+        <button type="button" class="secundario" data-copiar="{{.InvitarURL}}">Copiar</button>
+        <button type="button" class="secundario" data-compartir-url="{{.InvitarURL}}" data-compartir-titulo="Únete a {{.Grupo.Nombre}} en Multiparty" hidden>Compartir</button>
+      </div>
+    </div>
     <form method="post" action="/g/{{.Grupo.Codigo}}/preferencia"
           hx-post="/g/{{.Grupo.Codigo}}/preferencia" hx-target="#grupo" hx-swap="outerHTML" hx-trigger="change">
       <label class="campo">Abrir las canciones en
@@ -144,6 +156,28 @@
       </label>
       <noscript><button type="submit">Guardar</button></noscript>
     </form>
+
+    <details class="ajustes-grupo">
+      <summary>Administrar grupo</summary>
+      <div class="ajustes-cuerpo">
+        <form method="post" action="/g/{{.Grupo.Codigo}}/renombrar"
+              hx-post="/g/{{.Grupo.Codigo}}/renombrar" hx-target="#grupo" hx-swap="outerHTML"
+              class="fila-form">
+          <input type="text" name="nombre" required maxlength="60" value="{{.Grupo.Nombre}}" aria-label="Nuevo nombre del grupo">
+          <button type="submit" class="secundario">Renombrar</button>
+        </form>
+        <div class="acciones-fila">
+          <form method="post" action="/g/{{.Grupo.Codigo}}/regenerar-codigo"
+                onsubmit="return confirm('¿Generar un nuevo link de invitación? El anterior dejará de funcionar.')">
+            <button type="submit" class="secundario">Regenerar link</button>
+          </form>
+          <form method="post" action="/g/{{.Grupo.Codigo}}/salir"
+                onsubmit="return confirm('¿Salir de «{{.Grupo.Nombre}}»?')">
+            <button type="submit" class="secundario peligro">Salir del grupo</button>
+          </form>
+        </div>
+      </div>
+    </details>
   </section>
 </div>
 {{end}}
@@ -178,11 +212,17 @@
     </form>
     {{end}}
     <p class="acciones"><a href="/g/{{.Grupo.Codigo}}/importar?de=youtube">Importar de mis playlists de YouTube</a></p>
-    <form method="post" action="/cuentas/youtube/desconectar"
-          onsubmit="return confirm('¿Desconectar YouTube? Tu playlist seguirá en tu cuenta, pero ya no se actualizará.')">
-      <input type="hidden" name="volver" value="/g/{{.Grupo.Codigo}}">
-      <button type="submit" class="secundario">Desconectar YouTube</button>
-    </form>
+    <div class="acciones-fila">
+      <form method="post" action="/g/{{.Grupo.Codigo}}/exportar/youtube"
+            hx-post="/g/{{.Grupo.Codigo}}/exportar/youtube" hx-target="#grupo" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <button type="submit" class="secundario">Exportar pool completo</button>
+      </form>
+      <form method="post" action="/cuentas/youtube/desconectar"
+            onsubmit="return confirm('¿Desconectar YouTube? Tu playlist seguirá en tu cuenta, pero ya no se actualizará.')">
+        <input type="hidden" name="volver" value="/g/{{.Grupo.Codigo}}">
+        <button type="submit" class="secundario">Desconectar YouTube</button>
+      </form>
+    </div>
     {{else}}
     <a class="boton" href="/cuentas/youtube/conectar?volver=/g/{{.Grupo.Codigo}}">Conectar YouTube</a>
     {{end}}
@@ -202,11 +242,17 @@
     </form>
     {{end}}
     <p class="acciones"><a href="/g/{{.Grupo.Codigo}}/importar?de=spotify">Importar de mis playlists de Spotify</a></p>
-    <form method="post" action="/cuentas/spotify/desconectar"
-          onsubmit="return confirm('¿Desconectar Spotify? Tu playlist seguirá en tu cuenta, pero ya no se actualizará.')">
-      <input type="hidden" name="volver" value="/g/{{.Grupo.Codigo}}">
-      <button type="submit" class="secundario">Desconectar Spotify</button>
-    </form>
+    <div class="acciones-fila">
+      <form method="post" action="/g/{{.Grupo.Codigo}}/exportar/spotify"
+            hx-post="/g/{{.Grupo.Codigo}}/exportar/spotify" hx-target="#grupo" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <button type="submit" class="secundario">Exportar pool completo</button>
+      </form>
+      <form method="post" action="/cuentas/spotify/desconectar"
+            onsubmit="return confirm('¿Desconectar Spotify? Tu playlist seguirá en tu cuenta, pero ya no se actualizará.')">
+        <input type="hidden" name="volver" value="/g/{{.Grupo.Codigo}}">
+        <button type="submit" class="secundario">Desconectar Spotify</button>
+      </form>
+    </div>
     {{else}}
     <p class="nota">La app de Spotify está en modo desarrollo: tu cuenta debe estar autorizada por quien la administra (máximo 5 personas).</p>
     <a class="boton" href="/cuentas/spotify/conectar?volver=/g/{{.Grupo.Codigo}}">Conectar Spotify</a>

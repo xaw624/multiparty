@@ -11,6 +11,9 @@
   const elConexionTexto = elConexion ? elConexion.querySelector("span:last-child") : null;
   const elEcualizador = document.getElementById("jam-ecualizador");
   const elOyentes = document.getElementById("jam-oyentes");
+  const elParticipantes = document.getElementById("jam-participantes");
+  const elReaccionesFlotantes = document.getElementById("jam-reacciones-flotantes");
+  const btnAutoPool = document.getElementById("btn-auto-pool");
   const elAviso = document.getElementById("jam-aviso");
   const elError = document.getElementById("jam-error");
   const elVacio = document.getElementById("jam-vacio");
@@ -400,11 +403,29 @@
       elBarra.max = String(dur);
       elBarra.value = String(Math.min(pos, dur));
       elBarra.disabled = false;
+      // Avance automático universal: funciona también en modo Spotify o Solo enlaces.
+      if (estado.sonando && pos >= dur && (Date.now() - recibidoEn + (estado.posicion_ms || 0)) >= dur + 1200) {
+        const idActual = estado.actual.id;
+        if (ultimoTrackAvanzado !== idActual) {
+          ultimoTrackAvanzado = idActual;
+          enviarControl({ accion: "siguiente", esperado_id: String(idActual) });
+        }
+      }
     } else {
       elBarra.max = "100";
       elBarra.value = "0";
       elBarra.disabled = true;
     }
+  }
+
+  function lanzarReaccionFlotante(emoji, usuario) {
+    if (!elReaccionesFlotantes) return;
+    const burbuja = document.createElement("span");
+    burbuja.className = "reaccion-burbuja";
+    burbuja.style.left = `${12 + Math.random() * 72}%`;
+    burbuja.textContent = usuario ? `${emoji} ${usuario}` : emoji;
+    elReaccionesFlotantes.appendChild(burbuja);
+    setTimeout(() => burbuja.remove(), 1700);
   }
 
   function aplicarEstado(nuevo) {
@@ -413,6 +434,21 @@
 
     const oy = estado.oyentes || 0;
     elOyentes.textContent = oy === 1 ? "1 en la sala" : `${oy} en la sala`;
+    if (elParticipantes) {
+      const lista = estado.oyentes_lista || [];
+      elParticipantes.innerHTML = "";
+      for (const nombre of lista) {
+        const sp = document.createElement("span");
+        sp.className = "etiqueta";
+        sp.textContent = nombre;
+        elParticipantes.appendChild(sp);
+      }
+    }
+    if (btnAutoPool) {
+      const activo = Boolean(estado.auto_pool);
+      btnAutoPool.classList.toggle("activa", activo);
+      btnAutoPool.textContent = activo ? "Auto-pool: Sí" : "Auto-pool: No";
+    }
 
     if (!estado.actual) {
       elVacio.hidden = false;
@@ -475,6 +511,18 @@
 
   btnSiguiente.addEventListener("click", () => {
     enviarControl({ accion: "siguiente" });
+  });
+
+  if (btnAutoPool) {
+    btnAutoPool.addEventListener("click", () => {
+      enviarControl({ accion: "auto_pool" });
+    });
+  }
+
+  document.querySelectorAll("[data-reaccion]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      postForm(`${base}/reaccion`, { emoji: btn.dataset.reaccion });
+    });
   });
 
   btnActivarAudio.addEventListener("click", () => {
@@ -590,6 +638,12 @@
     if (elConexion) elConexion.classList.add("conectado");
     try {
       aplicarEstado(JSON.parse(ev.data));
+    } catch (_) {}
+  });
+  es.addEventListener("reaccion", (ev) => {
+    try {
+      const r = JSON.parse(ev.data);
+      lanzarReaccionFlotante(r.emoji, r.usuario);
     } catch (_) {}
   });
   es.addEventListener("error", () => {

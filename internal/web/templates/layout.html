@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{block "title" .}}Multiparty{{end}}</title>
-  <meta name="theme-color" content="#5b4bdb">
+  <meta name="theme-color" content="#5d4ee6">
   <link rel="icon" href="/static/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icono.svg">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/htmx-2.0.4.min.js" defer></script>
@@ -16,7 +17,7 @@
     <a href="/" class="marca">Multiparty</a>
     <nav class="barra-usuario">
       {{if .Sesion.Autenticado}}
-        <span class="nota">{{.Sesion.Nombre}}</span>
+        <a href="/perfil" class="enlace-barra" title="Mi perfil">{{.Sesion.Nombre}}</a>
         <form method="post" action="/logout" class="en-linea">
           <button type="submit" class="secundario">Salir</button>
         </form>
@@ -26,6 +27,7 @@
       {{end}}
     </nav>
   </header>
+  <div id="aviso-offline" class="aviso-offline" role="status" hidden>Sin conexión a internet. Algunas acciones esperarán a que vuelvas a estar en línea.</div>
   <main>
     {{block "content" .}}{{end}}
   </main>

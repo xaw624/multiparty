@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/oauth2"
@@ -28,7 +29,7 @@ import (
 var assets embed.FS
 
 // páginas que se renderizan dentro de layout.html.
-var pages = []string{"index.html", "login.html", "registro.html", "grupo.html", "jam.html", "unirse.html", "importar.html", "revision.html"}
+var pages = []string{"index.html", "login.html", "registro.html", "perfil.html", "grupo.html", "jam.html", "unirse.html", "importar.html", "revision.html"}
 
 // Resolver convierte un link pegado por el usuario en una canción.
 type Resolver interface {
@@ -46,9 +47,10 @@ type Opciones struct {
 	// Caja cifra los tokens OAuth; obligatoria con Google o Spotify.
 	Caja *cifrado.Caja
 	// Reemplazan las URL de las API (pruebas).
-	YouTubeBase string
-	SpotifyBase string
-	RevocarURL  string
+	YouTubeBase     string
+	SpotifyBase     string
+	RevocarURL      string
+	MaxIntentosAuth int // límite de intentos en /login y /registro cada 5 min (por defecto 20)
 }
 
 // Server agrupa las dependencias de los handlers.
@@ -59,6 +61,7 @@ type Server struct {
 	ses        sesiones
 	con        *conexion.Conexiones
 	jam        *jamHub
+	limAuth    *limitadorIP
 	revocarURL string
 	log        *slog.Logger
 	pages      map[string]*template.Template
@@ -74,6 +77,10 @@ func New(db *sql.DB, log *slog.Logger, op Opciones) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	maxAuth := op.MaxIntentosAuth
+	if maxAuth <= 0 {
+		maxAuth = 20
+	}
 	s := &Server{
 		db:         db,
 		store:      store,
@@ -81,6 +88,7 @@ func New(db *sql.DB, log *slog.Logger, op Opciones) (*Server, error) {
 		ses:        sesiones{clave: op.Secreto},
 		con:        con,
 		jam:        nuevoJamHub(),
+		limAuth:    nuevoLimitador(maxAuth, 5*time.Minute),
 		revocarURL: op.RevocarURL,
 		log:        log,
 		pages:      map[string]*template.Template{},
@@ -120,6 +128,7 @@ func (s *Server) Routes() http.Handler {
 		archivos.ServeHTTP(w, r)
 	}))
 
+	mux.HandleFunc("GET /sw.js", s.serviceWorker)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /{$}", s.inicio)
 	mux.HandleFunc("GET /login", s.loginVer)
@@ -127,19 +136,27 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /registro", s.registroVer)
 	mux.HandleFunc("POST /registro", s.registroEnviar)
 	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("GET /perfil", s.perfilVer)
+	mux.HandleFunc("POST /perfil/nombre", s.perfilNombre)
+	mux.HandleFunc("POST /perfil/contrasena", s.perfilContrasena)
 	mux.HandleFunc("POST /grupos", s.crearGrupo)
 	mux.HandleFunc("GET /g/{codigo}", s.verGrupo)
 	mux.HandleFunc("POST /g/{codigo}/unirse", s.unirse)
 	mux.HandleFunc("POST /g/{codigo}/aportes", s.agregar)
 	mux.HandleFunc("POST /g/{codigo}/aportes/{id}/eliminar", s.eliminar)
 	mux.HandleFunc("POST /g/{codigo}/escuchada/{pos}", s.escuchada)
+	mux.HandleFunc("POST /g/{codigo}/reiniciar-ventana", s.reiniciarVentana)
 	mux.HandleFunc("POST /g/{codigo}/preferencia", s.preferencia)
+	mux.HandleFunc("POST /g/{codigo}/renombrar", s.renombrarGrupo)
+	mux.HandleFunc("POST /g/{codigo}/regenerar-codigo", s.regenerarCodigoGrupo)
+	mux.HandleFunc("POST /g/{codigo}/salir", s.salirDeGrupo)
 
 	// Cuentas de YouTube y Spotify (F2, F3).
 	mux.HandleFunc("GET /cuentas/{plataforma}/conectar", s.conectar)
 	mux.HandleFunc("GET /cuentas/{plataforma}/callback", s.callback)
 	mux.HandleFunc("POST /cuentas/{plataforma}/desconectar", s.desconectar)
 	mux.HandleFunc("POST /g/{codigo}/espejo/{plataforma}", s.crearEspejo)
+	mux.HandleFunc("POST /g/{codigo}/exportar/{plataforma}", s.exportarPool)
 	mux.HandleFunc("POST /g/{codigo}/sincronizar", s.sincronizarHandler)
 	mux.HandleFunc("GET /g/{codigo}/revision", s.revisionVer)
 	mux.HandleFunc("POST /g/{codigo}/revision/{id}", s.revisionResolver)
@@ -154,11 +171,24 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /g/{codigo}/jam/agregar", s.jamAgregar)
 	mux.HandleFunc("POST /g/{codigo}/jam/cargar-pool", s.jamCargarPool)
 	mux.HandleFunc("POST /g/{codigo}/jam/control", s.jamControl)
+	mux.HandleFunc("POST /g/{codigo}/jam/reaccion", s.jamReaccion)
 	mux.HandleFunc("POST /g/{codigo}/jam/spotify-sync", s.jamSpotifySync)
 	mux.HandleFunc("POST /g/{codigo}/jam/embed-alternativo", s.jamEmbedAlternativo)
 
 	// Rechaza POST desde otros sitios (CSRF) con Sec-Fetch-Site / Origin.
 	return http.NewCrossOriginProtection().Handler(mux)
+}
+
+func (s *Server) serviceWorker(w http.ResponseWriter, r *http.Request) {
+	data, err := fs.ReadFile(assets, "static/sw.js")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Service-Worker-Allowed", "/")
+	_, _ = w.Write(data)
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

@@ -28,6 +28,7 @@ type JamItem struct {
 type JamEstado struct {
 	GrupoID        int64
 	Sonando        bool
+	AutoPool       bool
 	PosicionMS     int
 	ActualizadoEn  time.Time
 	ActualizadoPor string
@@ -66,19 +67,20 @@ func (s *Store) EstadoJam(ctx context.Context, grupoID, usuarioID int64) (JamEst
 
 	var actualID sql.NullInt64
 	var estadoSala, actualizadoStr string
-	var posMS int
+	var posMS, autoPool int
 	var por sql.NullString
 	err := s.db.QueryRowContext(ctx, `
-		SELECT j.item_actual_id, j.estado, j.posicion_ms, j.actualizado_en, u.nombre
+		SELECT j.item_actual_id, j.estado, j.posicion_ms, j.actualizado_en, u.nombre, j.auto_pool
 		FROM jam_salas j
 		LEFT JOIN usuarios u ON u.id = j.actualizado_por
 		WHERE j.grupo_id = ?`, grupoID).
-		Scan(&actualID, &estadoSala, &posMS, &actualizadoStr, &por)
+		Scan(&actualID, &estadoSala, &posMS, &actualizadoStr, &por, &autoPool)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return est, err
 	}
 	if err == nil {
 		est.Sonando = estadoSala == "sonando"
+		est.AutoPool = autoPool != 0
 		est.PosicionMS = posMS
 		est.ActualizadoPor = por.String
 		if t, errT := time.Parse(time.RFC3339Nano, actualizadoStr); errT == nil {
@@ -356,11 +358,11 @@ func (s *Store) JamControl(ctx context.Context, grupoID, usuarioID int64, accion
 
 		var actualID sql.NullInt64
 		var estadoSala, actualizadoStr string
-		var posBase int
+		var posBase, autoPool int
 		err := tx.QueryRowContext(ctx, `
-			SELECT item_actual_id, estado, posicion_ms, actualizado_en
+			SELECT item_actual_id, estado, posicion_ms, actualizado_en, auto_pool
 			FROM jam_salas WHERE grupo_id = ?`, grupoID).
-			Scan(&actualID, &estadoSala, &posBase, &actualizadoStr)
+			Scan(&actualID, &estadoSala, &posBase, &actualizadoStr, &autoPool)
 		if errors.Is(err, sql.ErrNoRows) {
 			estadoSala = "pausada"
 		} else if err != nil {
@@ -453,6 +455,18 @@ func (s *Store) JamControl(ctx context.Context, grupoID, usuarioID int64, accion
 				WHERE grupo_id = ? AND estado = 'pendiente'
 				ORDER BY orden ASC, id ASC LIMIT 1`, grupoID).Scan(&sig)
 			if errors.Is(err, sql.ErrNoRows) {
+				if autoPool != 0 {
+					autoID, okAuto, errAuto := siguienteDelPoolTx(ctx, tx, grupoID)
+					if errAuto != nil {
+						return errAuto
+					}
+					if okAuto {
+						if _, err := tx.ExecContext(ctx, `UPDATE jam_cola SET estado = 'sonando' WHERE id = ?`, autoID); err != nil {
+							return err
+						}
+						return guardarSala(autoID, "sonando", 0)
+					}
+				}
 				return guardarSala(nil, "pausada", 0)
 			}
 			if err != nil {
@@ -462,6 +476,23 @@ func (s *Store) JamControl(ctx context.Context, grupoID, usuarioID int64, accion
 				return err
 			}
 			return guardarSala(sig, "sonando", 0)
+
+		case "auto_pool":
+			nuevo := 1
+			if autoPool != 0 {
+				nuevo = 0
+			}
+			var item any
+			if actualID.Valid {
+				item = actualID.Int64
+			}
+			_, err := tx.ExecContext(ctx, `
+				INSERT INTO jam_salas (grupo_id, item_actual_id, estado, posicion_ms, actualizado_en, actualizado_por, auto_pool)
+				VALUES (?, ?, ?, ?, ?, ?, ?)
+				ON CONFLICT (grupo_id) DO UPDATE SET
+					auto_pool = excluded.auto_pool`,
+				grupoID, item, estadoSala, posBase, ahoraStr, usuarioID, nuevo)
+			return err
 
 		case "elegir":
 			var existe int64
@@ -506,6 +537,44 @@ func (s *Store) JamActualizarMapeos(ctx context.Context, cancionID int64, enlace
 	return s.enTx(ctx, func(tx *sql.Tx) error {
 		return guardarEnlaces(ctx, tx, cancionID, enlaces)
 	})
+}
+
+// siguienteDelPoolTx inserta en jam_cola la siguiente canción del pool del
+// grupo (prefiriendo canciones que aún no han sonado en la Jam; si ya sonaron
+// todas, elige la más antigua para mantener la música continua).
+func siguienteDelPoolTx(ctx context.Context, tx *sql.Tx, grupoID int64) (int64, bool, error) {
+	var cancionID, uid int64
+	err := tx.QueryRowContext(ctx, `
+		SELECT a.cancion_id, a.usuario_id
+		FROM orden o
+		JOIN aportes a ON a.id = o.aporte_id
+		WHERE o.grupo_id = ?
+		ORDER BY (
+			SELECT COALESCE(MAX(q.id), 0)
+			FROM jam_cola q
+			WHERE q.grupo_id = o.grupo_id AND q.cancion_id = a.cancion_id
+		) ASC, o.posicion ASC
+		LIMIT 1`, grupoID).Scan(&cancionID, &uid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	var orden int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(orden), 0) + 1 FROM jam_cola WHERE grupo_id = ?`, grupoID).
+		Scan(&orden); err != nil {
+		return 0, false, err
+	}
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO jam_cola (grupo_id, cancion_id, usuario_id, orden, estado)
+		VALUES (?, ?, ?, ?, 'pendiente')`, grupoID, cancionID, uid, orden)
+	if err != nil {
+		return 0, false, err
+	}
+	id, err := res.LastInsertId()
+	return id, err == nil, err
 }
 
 // JamCancionDeGrupo devuelve los datos básicos de una canción que pertenece a
