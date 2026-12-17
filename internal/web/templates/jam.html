@@ -11,8 +11,8 @@
     <div class="cabecera-grupo">
       <div>
         <h1>Jam · {{.Grupo.Nombre}}</h1>
-        <p class="nota">
-          <span id="jam-conexion" class="etiqueta">Conectando…</span>
+        <p class="nota estado-vivo-fila">
+          <span id="jam-conexion" class="etiqueta etiqueta-viva"><span class="punto-vivo" aria-hidden="true"></span><span>Conectando…</span></span>
           <span id="jam-oyentes" class="etiqueta">0 en la sala</span>
         </p>
       </div>
@@ -23,7 +23,10 @@
   </section>
 
   <section class="tarjeta">
-    <h2>Sonando ahora</h2>
+    <div class="titulo-sonando">
+      <h2>Sonando ahora</h2>
+      <span id="jam-ecualizador" class="ecualizador" hidden aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
     <div id="jam-vacio" class="nota">
       No hay ninguna canción sonando todavía. Pega un link abajo o trae canciones del pool del grupo.
     </div>
@@ -86,16 +89,43 @@
     </div>
   </section>
 
-  <section class="tarjeta">
-    <h2>Agregar a la Jam</h2>
-    <form id="jam-form-agregar" class="fila-form">
-      <input id="jam-input-enlace" type="url" name="enlace" required
-             placeholder="Pega un link de Spotify, YouTube, Apple Music o Deezer"
-             aria-label="Link de canción para la Jam">
-      <button type="submit">Agregar</button>
-    </form>
-    <div class="acciones-fila">
-      <button id="btn-cargar-pool" type="button" class="secundario">Traer canciones del pool</button>
+  <section class="tarjeta" data-tabs>
+    <div class="cabecera-grupo">
+      <h2>Agregar a la Jam</h2>
+      <button id="btn-cargar-pool" type="button" class="secundario">Traer del pool</button>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Cómo agregar a la Jam">
+      <button type="button" role="tab" class="tab activa" data-tab-target="jam-buscar" aria-selected="true">Buscar</button>
+      <button type="button" role="tab" class="tab" data-tab-target="jam-link" aria-selected="false">Pegar link</button>
+    </div>
+
+    <div data-tab-panel="jam-buscar">
+      <form class="buscador-form" data-codigo="{{.Grupo.Codigo}}" data-destino="jam">
+        <input type="hidden" name="fuente" value="universal">
+        <div class="fila-form">
+          <input type="search" name="q" required maxlength="120" autocomplete="off"
+                 placeholder="Busca una canción o artista…"
+                 aria-label="Buscar canción para la Jam">
+          <button type="submit">Buscar</button>
+        </div>
+        <div class="pills-fuente" aria-label="Fuente de búsqueda">
+          <button type="button" class="pill activa" data-fuente-btn="universal">Universal</button>
+          {{if .YouTubeDisponible}}<button type="button" class="pill" data-fuente-btn="youtube">YouTube</button>{{end}}
+          {{if .SpotifyDisponible}}<button type="button" class="pill" data-fuente-btn="spotify">Spotify</button>{{end}}
+        </div>
+      </form>
+      <p class="nota estado-busqueda" hidden></p>
+      <ul class="canciones resultados-busqueda"></ul>
+    </div>
+
+    <div data-tab-panel="jam-link" hidden>
+      <form id="jam-form-agregar" class="fila-form">
+        <input id="jam-input-enlace" type="url" name="enlace" required
+               placeholder="Pega un link de Spotify, YouTube, Apple Music o Deezer"
+               aria-label="Link de canción para la Jam">
+        <button type="submit">Agregar</button>
+      </form>
     </div>
   </section>
 

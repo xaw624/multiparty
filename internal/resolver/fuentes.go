@@ -116,6 +116,82 @@ func (r *Resolver) deezerBuscar(ctx context.Context, consulta string) ([]datos, 
 	return out, nil
 }
 
+// ResultadoBusqueda es una canción devuelta por el buscador público (sin clave).
+type ResultadoBusqueda struct {
+	Titulo     string
+	Artista    string
+	DuracionS  int
+	PortadaURL string
+	URL        string
+	Plataforma string
+}
+
+// Buscar busca canciones por nombre en la API pública de Deezer (sin clave).
+func (r *Resolver) Buscar(ctx context.Context, consulta string, max int) ([]ResultadoBusqueda, error) {
+	consulta = strings.TrimSpace(consulta)
+	if consulta == "" {
+		return nil, nil
+	}
+	lista, err := r.deezerBuscar(ctx, consulta)
+	if err != nil {
+		return nil, err
+	}
+	if max <= 0 || max > len(lista) {
+		max = len(lista)
+	}
+	out := make([]ResultadoBusqueda, 0, max)
+	for _, d := range lista[:max] {
+		out = append(out, ResultadoBusqueda{
+			Titulo:     d.titulo,
+			Artista:    d.artista,
+			DuracionS:  d.duracionS,
+			PortadaURL: d.portada,
+			URL:        d.url,
+			Plataforma: "deezer",
+		})
+	}
+	return out, nil
+}
+
+// PlaylistDeezer lee hasta max canciones de una playlist pública de Deezer.
+func (r *Resolver) PlaylistDeezer(ctx context.Context, playlistID string, max int) ([]pool.CancionResuelta, error) {
+	if max <= 0 || max > 50 {
+		max = 50
+	}
+	var res struct {
+		Data  []deezerTrack `json:"data"`
+		Error *struct {
+			Code int `json:"code"`
+		} `json:"error"`
+	}
+	q := url.Values{"limit": {strconv.Itoa(max)}}
+	if err := r.json(ctx, r.base.deezer+"/playlist/"+url.PathEscape(playlistID)+"/tracks?"+q.Encode(), &res); err != nil {
+		return nil, err
+	}
+	if res.Error != nil {
+		return nil, pool.ErrNoEncontrada
+	}
+	out := make([]pool.CancionResuelta, 0, len(res.Data))
+	for _, t := range res.Data {
+		d := t.datos()
+		if d.id == "" || d.titulo == "" {
+			continue
+		}
+		out = append(out, pool.CancionResuelta{
+			ISRC:       d.isrc,
+			Titulo:     d.titulo,
+			Artista:    d.artista,
+			PortadaURL: d.portada,
+			DuracionMS: d.duracionS * 1000,
+			Enlaces: []pool.Enlace{
+				{Plataforma: "deezer", TrackID: d.id, URL: d.url, Confianza: pool.Directo},
+				{Plataforma: "songlink", URL: "https://song.link/" + d.url, Confianza: pool.Directo},
+			},
+		})
+	}
+	return out, nil
+}
+
 // ---- iTunes / Apple Music: Search API sin clave ----
 
 type itunesRespuesta struct {

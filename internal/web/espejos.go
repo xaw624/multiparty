@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -324,6 +325,9 @@ func (s *Server) importar(w http.ResponseWriter, r *http.Request) {
 		if idPlataforma.MatchString(id) && len(ids) < maxImportar {
 			ids = append(ids, id)
 		}
+	}
+	if r.PostForm.Get("mezclar") == "1" || r.PostForm.Get("mezclar") == "on" {
+		rand.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)

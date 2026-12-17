@@ -101,3 +101,40 @@ func Identificar(enlace string) (plataforma, id string, err error) {
 	o, err := detectar(u)
 	return o.plataforma, o.id, err
 }
+
+// IdentificarPlaylist reconoce un link de playlist de YouTube, Spotify o Deezer.
+func IdentificarPlaylist(enlace string) (plataforma, id string, ok bool) {
+	u, err := url.Parse(strings.TrimSpace(enlace))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", "", false
+	}
+	host := strings.ToLower(u.Hostname())
+	host = strings.TrimPrefix(host, "www.")
+	host = strings.TrimPrefix(host, "m.")
+	segs := strings.Split(strings.Trim(u.Path, "/"), "/")
+	q := u.Query()
+
+	switch host {
+	case "youtube.com", "music.youtube.com":
+		if listID := q.Get("list"); listID != "" && idValido.MatchString(listID) {
+			// Si es un /playlist o trae list=PL/OL/RD/UU sin ser solo video suelto.
+			if (len(segs) > 0 && segs[0] == "playlist") || strings.HasPrefix(listID, "PL") || strings.HasPrefix(listID, "OLAK") {
+				return "youtube", listID, true
+			}
+		}
+	case "open.spotify.com":
+		if len(segs) > 0 && strings.HasPrefix(segs[0], "intl-") {
+			segs = segs[1:]
+		}
+		if len(segs) >= 2 && segs[0] == "playlist" && idValido.MatchString(segs[1]) {
+			return "spotify", segs[1], true
+		}
+	case "deezer.com":
+		for i := 0; i+1 < len(segs); i++ {
+			if segs[i] == "playlist" && idValido.MatchString(segs[i+1]) {
+				return "deezer", segs[i+1], true
+			}
+		}
+	}
+	return "", "", false
+}

@@ -21,6 +21,7 @@ import (
 	"github.com/xaw624/multiparty/internal/cifrado"
 	"github.com/xaw624/multiparty/internal/conexion"
 	"github.com/xaw624/multiparty/internal/pool"
+	"github.com/xaw624/multiparty/internal/resolver"
 )
 
 //go:embed templates/*.html static/*
@@ -144,6 +145,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /g/{codigo}/revision/{id}", s.revisionResolver)
 	mux.HandleFunc("GET /g/{codigo}/importar", s.importarVer)
 	mux.HandleFunc("POST /g/{codigo}/importar", s.importar)
+	mux.HandleFunc("POST /g/{codigo}/importar-link", s.importarPorLink)
+	mux.HandleFunc("GET /g/{codigo}/buscar", s.buscarCanciones)
 
 	// Modo Jam en vivo (SSE + controles sincronizados).
 	mux.HandleFunc("GET /g/{codigo}/jam", s.jamVer)
@@ -298,6 +301,12 @@ func (s *Server) agregar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	enlace := strings.TrimSpace(r.FormValue("enlace"))
+	// Si pegaron un link de playlist, impórtala y mézclala directamente.
+	if _, _, esPlaylist := resolver.IdentificarPlaylist(enlace); esPlaylist {
+		a := s.ejecutarImportacionLink(r.Context(), g, uid, enlace, true)
+		s.responder(w, r, g, uid, a)
+		return
+	}
 	c, err := s.resolver.Resolver(r.Context(), enlace)
 	if err == nil {
 		err = s.store.AgregarCancion(r.Context(), g.ID, uid, c, pool.Suelta)

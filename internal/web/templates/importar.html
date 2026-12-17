@@ -7,17 +7,28 @@
   {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
 
   {{if .Items}}
-  <p class="nota">Elige hasta {{.Max}} canciones{{with .PlaylistTitulo}} de «{{.}}»{{end}}. Entrarán al final de tu fila, en este orden.</p>
-  <form method="post" action="/g/{{.Grupo.Codigo}}/importar" class="formulario"
-        onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Importando…'">
+  <p class="nota">Elige hasta {{.Max}} canciones{{with .PlaylistTitulo}} de «{{.}}»{{end}}. Se intercalarán por turnos con las de tus amigos.</p>
+  <form method="post" action="/g/{{.Grupo.Codigo}}/importar" class="formulario" id="form-importar"
+        onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Importando…'">
     <input type="hidden" name="de" value="{{.Plataforma}}">
     <input type="hidden" name="playlist" value="{{.PlaylistID}}">
+
+    <div class="acciones-fila">
+      <button type="button" class="secundario" onclick="(function(){var cs=document.querySelectorAll('#form-importar input[name=v]');var n=0;cs.forEach(function(c){if(n<{{.Max}}){c.checked=true;n++}});})()">Seleccionar todas (máx. {{.Max}})</button>
+      <button type="button" class="secundario" onclick="document.querySelectorAll('#form-importar input[name=v]').forEach(function(c){c.checked=false})">Limpiar</button>
+    </div>
+
+    <label class="opcion-check">
+      <input type="checkbox" name="mezclar" value="1" checked>
+      <span>Mezclar orden aleatoriamente al agregar</span>
+    </label>
+
     <ul class="lista-check">
       {{range .Items}}
       <li><label><input type="checkbox" name="v" value="{{.ID}}"> <span>{{.Titulo}} <span class="nota">· {{.Detalle}}</span></span></label></li>
       {{end}}
     </ul>
-    <button type="submit">Importar las seleccionadas</button>
+    <button type="submit">Importar al pool</button>
   </form>
   {{else if .Playlists}}
   <p class="nota">Elige una de tus playlists:</p>

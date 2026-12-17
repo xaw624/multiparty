@@ -4,7 +4,7 @@
 
 {{define "grupo"}}
 <div id="grupo" class="pila">
-  <section class="tarjeta">
+  <section class="tarjeta" data-tabs>
     <div class="cabecera-grupo">
       <div>
         <h1>{{.Grupo.Nombre}}</h1>
@@ -12,14 +12,60 @@
       </div>
       <a class="boton" href="/g/{{.Grupo.Codigo}}/jam">Jam en vivo</a>
     </div>
-    <form class="fila-form" method="post" action="/g/{{.Grupo.Codigo}}/aportes"
-          hx-post="/g/{{.Grupo.Codigo}}/aportes" hx-target="#grupo" hx-swap="outerHTML"
-          hx-disabled-elt="find button">
-      <input type="url" name="enlace" required value="{{.Enlace}}"
-             placeholder="Pega el link de una canción"
-             aria-label="Link de una canción de cualquier plataforma">
-      <button type="submit">Agregar</button>
-    </form>
+
+    <div class="tabs" role="tablist" aria-label="Cómo agregar canciones">
+      <button type="button" role="tab" class="tab{{if not .Enlace}} activa{{end}}" data-tab-target="buscar" aria-selected="{{if not .Enlace}}true{{else}}false{{end}}">Buscar</button>
+      <button type="button" role="tab" class="tab{{if .Enlace}} activa{{end}}" data-tab-target="link" aria-selected="{{if .Enlace}}true{{else}}false{{end}}">Pegar link</button>
+      <button type="button" role="tab" class="tab" data-tab-target="playlist" aria-selected="false">Lista completa</button>
+    </div>
+
+    <div data-tab-panel="buscar"{{if .Enlace}} hidden{{end}}>
+      <form class="buscador-form" data-codigo="{{.Grupo.Codigo}}" data-destino="pool">
+        <input type="hidden" name="fuente" value="universal">
+        <div class="fila-form">
+          <input type="search" name="q" required maxlength="120" autocomplete="off"
+                 placeholder="Busca una canción o artista…"
+                 aria-label="Buscar canción por nombre">
+          <button type="submit">Buscar</button>
+        </div>
+        <div class="pills-fuente" aria-label="Fuente de búsqueda">
+          <button type="button" class="pill activa" data-fuente-btn="universal">Universal</button>
+          {{if .YouTubeDisponible}}<button type="button" class="pill" data-fuente-btn="youtube">YouTube</button>{{end}}
+          {{if .SpotifyDisponible}}<button type="button" class="pill" data-fuente-btn="spotify">Spotify</button>{{end}}
+        </div>
+      </form>
+      <p class="nota estado-busqueda" hidden></p>
+      <ul class="canciones resultados-busqueda"></ul>
+    </div>
+
+    <div data-tab-panel="link"{{if not .Enlace}} hidden{{end}}>
+      <form class="fila-form" method="post" action="/g/{{.Grupo.Codigo}}/aportes"
+            hx-post="/g/{{.Grupo.Codigo}}/aportes" hx-target="#grupo" hx-swap="outerHTML"
+            hx-disabled-elt="find button">
+        <input type="url" name="enlace" required value="{{.Enlace}}"
+               placeholder="Pega el link de una canción o playlist"
+               aria-label="Link de una canción de cualquier plataforma">
+        <button type="submit">Agregar</button>
+      </form>
+    </div>
+
+    <div data-tab-panel="playlist" hidden>
+      <form class="formulario-compacto" method="post" action="/g/{{.Grupo.Codigo}}/importar-link"
+            hx-post="/g/{{.Grupo.Codigo}}/importar-link" hx-target="#grupo" hx-swap="outerHTML"
+            hx-disabled-elt="find button">
+        <div class="fila-form">
+          <input type="url" name="enlace" required
+                 placeholder="Link de playlist (YouTube, Spotify o Deezer)"
+                 aria-label="Link de playlist completa">
+          <button type="submit">Mezclar lista</button>
+        </div>
+        <label class="opcion-check">
+          <input type="checkbox" name="mezclar" value="1" checked>
+          <span>Mezclar en orden aleatorio (hasta 50 canciones)</span>
+        </label>
+      </form>
+    </div>
+
     {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
     {{with .Mensaje}}<p class="ok" role="status">{{.}}</p>{{end}}
   </section>

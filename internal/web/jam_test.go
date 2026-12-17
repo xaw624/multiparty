@@ -30,7 +30,7 @@ func TestJamEnVivoSSEControlesYPool(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /jam: %d", resp.StatusCode)
 	}
-	debeContener(t, cuerpo, "Jam · JamTeam", "Traer canciones del pool", "jam.js")
+	debeContener(t, cuerpo, "Jam · JamTeam", "Traer del pool", "jam.js")
 
 	// Beto se conecta al stream SSE en vivo.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

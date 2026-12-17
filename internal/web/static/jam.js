@@ -8,6 +8,8 @@
   const base = `/g/${encodeURIComponent(codigo)}/jam`;
 
   const elConexion = document.getElementById("jam-conexion");
+  const elConexionTexto = elConexion ? elConexion.querySelector("span:last-child") : null;
+  const elEcualizador = document.getElementById("jam-ecualizador");
   const elOyentes = document.getElementById("jam-oyentes");
   const elAviso = document.getElementById("jam-aviso");
   const elError = document.getElementById("jam-error");
@@ -415,9 +417,13 @@
     if (!estado.actual) {
       elVacio.hidden = false;
       elActual.hidden = true;
+      if (elEcualizador) elEcualizador.hidden = true;
     } else {
       elVacio.hidden = true;
       elActual.hidden = false;
+      if (elEcualizador) {
+        elEcualizador.hidden = !estado.sonando;
+      }
       const a = estado.actual;
       elTitulo.textContent = a.titulo;
       if (a.link_url) {
@@ -576,16 +582,24 @@
 
   const es = new EventSource(`${base}/eventos`);
   es.addEventListener("open", () => {
-    elConexion.textContent = "En vivo";
+    if (elConexionTexto) elConexionTexto.textContent = "En vivo";
+    if (elConexion) elConexion.classList.add("conectado");
   });
   es.addEventListener("estado", (ev) => {
-    elConexion.textContent = "En vivo";
+    if (elConexionTexto) elConexionTexto.textContent = "En vivo";
+    if (elConexion) elConexion.classList.add("conectado");
     try {
       aplicarEstado(JSON.parse(ev.data));
     } catch (_) {}
   });
   es.addEventListener("error", () => {
-    elConexion.textContent = "Reconectando…";
+    if (elConexionTexto) elConexionTexto.textContent = "Reconectando…";
+    if (elConexion) elConexion.classList.remove("conectado");
+  });
+
+  window.addEventListener("mp:jam-estado", (ev) => {
+    if (ev.detail && ev.detail.mensaje) mostrarAviso(ev.detail.mensaje);
+    if (ev.detail && ev.detail.estado) aplicarEstado(ev.detail.estado);
   });
 
   setInterval(actualizarBarra, 500);
