@@ -224,6 +224,7 @@ type playlistImportar struct {
 }
 
 type datosImportar struct {
+	Sesion         sesionVista
 	Grupo          pool.Grupo
 	Plataforma     string
 	Nombre         string
@@ -249,7 +250,7 @@ func (s *Server) importarVer(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	d := datosImportar{Grupo: g, Plataforma: p, Nombre: conexion.Nombre[p], Max: maxImportar}
+	d := datosImportar{Sesion: s.sesionActual(r), Grupo: g, Plataforma: p, Nombre: conexion.Nombre[p], Max: maxImportar}
 	id := q.Get("playlist")
 	if id != "" && !idPlataforma.MatchString(id) {
 		http.Error(w, "Playlist inválida.", http.StatusBadRequest)

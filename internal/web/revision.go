@@ -11,6 +11,7 @@ import (
 )
 
 type datosRevision struct {
+	Sesion     sesionVista
 	Grupo      pool.Grupo
 	Revisiones []pool.Revision
 	Nombres    map[string]string
@@ -34,7 +35,7 @@ func (s *Server) renderRevision(w http.ResponseWriter, r *http.Request, g pool.G
 		return
 	}
 	s.render(w, "revision.html", datosRevision{
-		Grupo: g, Revisiones: revs, Nombres: conexion.Nombre, Error: a.Error, Mensaje: a.Mensaje,
+		Sesion: s.sesionActual(r), Grupo: g, Revisiones: revs, Nombres: conexion.Nombre, Error: a.Error, Mensaje: a.Mensaje,
 	})
 }
 

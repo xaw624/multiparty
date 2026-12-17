@@ -93,13 +93,26 @@ func debeContener(t *testing.T, cuerpo string, textos ...string) {
 	}
 }
 
+func registrar(t *testing.T, c *http.Client, baseURL, nombre, email, pass string) {
+	t.Helper()
+	resp, cuerpo := post(t, c, baseURL+"/registro", url.Values{
+		"nombre":   {nombre},
+		"email":    {email},
+		"password": {pass},
+	}, false)
+	if resp.StatusCode != http.StatusOK || resp.Request.URL.Path != "/" {
+		t.Fatalf("registrar %s: %d %s (%s)", email, resp.StatusCode, resp.Request.URL, cuerpo)
+	}
+}
+
 func TestFlujoCompleto(t *testing.T) {
 	ts := servidorPrueba(t)
 	ana, beto := cliente(t), cliente(t)
+	registrar(t, ana, ts.URL, "Ana", "ana@ejemplo.com", "clave1234")
 
 	// Ana crea el grupo y termina en su página.
 	resp, cuerpo := post(t, ana, ts.URL+"/grupos",
-		url.Values{"nombre_grupo": {"Amigos"}, "tu_nombre": {"Ana"}}, false)
+		url.Values{"nombre_grupo": {"Amigos"}}, false)
 	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Request.URL.Path, "/g/") {
 		t.Fatalf("crear grupo: %d %s", resp.StatusCode, resp.Request.URL)
 	}
@@ -123,16 +136,17 @@ func TestFlujoCompleto(t *testing.T) {
 		t.Errorf("aportar sin unirse: %d", resp.StatusCode)
 	}
 
-	// Beto ve la invitación, se une y ve la canción de Ana en su ventana.
+	// Beto ve la invitación, se registra, se une y ve la canción de Ana en su ventana.
 	resp, err := beto.Get(urlGrupo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	debeContener(t, string(b), "Te invitaron")
+	debeContener(t, string(b), "Te invitaron", "Iniciar sesión", "Crear cuenta")
 
-	_, cuerpo = post(t, beto, urlGrupo+"/unirse", url.Values{"tu_nombre": {"Beto"}}, false)
+	registrar(t, beto, ts.URL, "Beto", "beto@ejemplo.com", "clave1234")
+	_, cuerpo = post(t, beto, urlGrupo+"/unirse", nil, false)
 	debeContener(t, cuerpo, "Hola, Beto", "Canción Uno", "de Ana")
 
 	// Duplicada.

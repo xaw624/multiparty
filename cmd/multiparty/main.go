@@ -48,6 +48,7 @@ func main() {
 
 // respaldar copia la base configurada en MULTIPARTY_DB a destino.
 func respaldar(destino string) error {
+	config.LoadDotEnv(".env")
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -63,6 +64,7 @@ func respaldar(destino string) error {
 }
 
 func run(logger *slog.Logger) error {
+	config.LoadDotEnv(".env")
 	cfg, err := config.Load()
 	if err != nil {
 		return err

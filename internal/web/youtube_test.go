@@ -208,8 +208,9 @@ func get(t *testing.T, c *http.Client, u string) (*http.Response, string) {
 func TestFlujoYouTube(t *testing.T) {
 	e := nuevoEntornoYouTube(t)
 	ana := cliente(t)
+	registrar(t, ana, e.app.URL, "Ana", "ana@ejemplo.com", "clave1234")
 
-	resp, _ := post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}, "tu_nombre": {"Ana"}}, false)
+	resp, _ := post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}}, false)
 	rutaG := resp.Request.URL.Path
 	urlGrupo := e.app.URL + rutaG
 	post(t, ana, urlGrupo+"/aportes", url.Values{"enlace": {"https://open.spotify.com/track/1"}}, true)
@@ -277,7 +278,8 @@ func TestFlujoYouTube(t *testing.T) {
 func TestVolverNoPermiteRedireccionesAbiertas(t *testing.T) {
 	e := nuevoEntornoYouTube(t)
 	ana := cliente(t)
-	post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}, "tu_nombre": {"Ana"}}, false)
+	registrar(t, ana, e.app.URL, "Ana", "ana@ejemplo.com", "clave1234")
+	post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}}, false)
 
 	sinSeguir := *ana
 	sinSeguir.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -292,7 +294,8 @@ func TestVolverNoPermiteRedireccionesAbiertas(t *testing.T) {
 func TestSinGoogleNoHayRutasDeYouTube(t *testing.T) {
 	ts := servidorPrueba(t)
 	ana := cliente(t)
-	_, cuerpo := post(t, ana, ts.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}, "tu_nombre": {"Ana"}}, false)
+	registrar(t, ana, ts.URL, "Ana", "ana@ejemplo.com", "clave1234")
+	_, cuerpo := post(t, ana, ts.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}}, false)
 	if strings.Contains(cuerpo, "Conectar YouTube") || strings.Contains(cuerpo, "Escuchar en tu app") {
 		t.Error("sin Google configurado no debe mostrarse la sección de YouTube")
 	}
@@ -305,7 +308,8 @@ func TestSinGoogleNoHayRutasDeYouTube(t *testing.T) {
 func TestImportarDeYouTube(t *testing.T) {
 	e := nuevoEntornoYouTube(t)
 	ana := cliente(t)
-	resp, _ := post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}, "tu_nombre": {"Ana"}}, false)
+	registrar(t, ana, e.app.URL, "Ana", "ana@ejemplo.com", "clave1234")
+	resp, _ := post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}}, false)
 	rutaG := resp.Request.URL.Path
 	urlGrupo := e.app.URL + rutaG
 	post(t, ana, urlGrupo+"/aportes", url.Values{"enlace": {"https://open.spotify.com/track/1"}}, true)
@@ -333,7 +337,8 @@ func TestImportarDeYouTube(t *testing.T) {
 func TestFlujoSpotify(t *testing.T) {
 	e := nuevoEntornoYouTube(t)
 	beto := cliente(t)
-	resp, _ := post(t, beto, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}, "tu_nombre": {"Beto"}}, false)
+	registrar(t, beto, e.app.URL, "Beto", "beto@ejemplo.com", "clave1234")
+	resp, _ := post(t, beto, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}}, false)
 	rutaG := resp.Request.URL.Path
 	urlGrupo := e.app.URL + rutaG
 	post(t, beto, urlGrupo+"/aportes", url.Values{"enlace": {"https://open.spotify.com/track/1"}}, true)
@@ -378,7 +383,8 @@ func TestFlujoSpotify(t *testing.T) {
 func TestRevisionManual(t *testing.T) {
 	e := nuevoEntornoYouTube(t)
 	ana := cliente(t)
-	resp, _ := post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}, "tu_nombre": {"Ana"}}, false)
+	registrar(t, ana, e.app.URL, "Ana", "ana@ejemplo.com", "clave1234")
+	resp, _ := post(t, ana, e.app.URL+"/grupos", url.Values{"nombre_grupo": {"Amigos"}}, false)
 	rutaG := resp.Request.URL.Path
 	urlGrupo := e.app.URL + rutaG
 	post(t, ana, urlGrupo+"/aportes", url.Values{"enlace": {"https://www.deezer.com/track/77"}}, true)

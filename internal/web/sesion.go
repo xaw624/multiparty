@@ -11,8 +11,7 @@ import (
 
 const cookieSesion = "mp_sesion"
 
-// sesiones firma con HMAC el id del usuario en una cookie. En F1 no hay
-// login: una persona es "quien tiene esta cookie en este navegador".
+// sesiones firma con HMAC el id del usuario en una cookie HTTP-only.
 type sesiones struct{ clave []byte }
 
 func (s sesiones) firma(valor string) string {
@@ -44,6 +43,18 @@ func (s sesiones) establecer(w http.ResponseWriter, r *http.Request, usuarioID i
 		Value:    valor + "." + s.firma(valor),
 		Path:     "/",
 		MaxAge:   400 * 24 * 60 * 60, // máximo que aceptan los navegadores
+		HttpOnly: true,
+		Secure:   esHTTPS(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (s sesiones) borrar(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     cookieSesion,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   esHTTPS(r),
 		SameSite: http.SameSiteLaxMode,

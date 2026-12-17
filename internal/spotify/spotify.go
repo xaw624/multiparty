@@ -26,6 +26,8 @@ var Scopes = []string{
 	"playlist-modify-public",
 	"playlist-read-private",
 	"user-read-recently-played",
+	"user-modify-playback-state",
+	"user-read-playback-state",
 }
 
 const urlAPI = "https://api.spotify.com/v1"
@@ -40,6 +42,10 @@ var (
 	ErrLimite = errors.New("límite de peticiones de Spotify")
 	// ErrNoEncontrado: la playlist o la canción ya no existe.
 	ErrNoEncontrado = errors.New("no encontrado en Spotify")
+	// ErrSinDispositivo: el usuario no tiene un dispositivo activo de Spotify.
+	ErrSinDispositivo = errors.New("no hay un dispositivo activo de Spotify")
+	// ErrRequierePremium: controlar la reproducción por API exige cuenta Premium.
+	ErrRequierePremium = errors.New("controlar la reproducción en Spotify requiere cuenta Premium")
 )
 
 // MaxBusqueda es el límite de resultados de búsqueda en modo desarrollo.
@@ -164,6 +170,7 @@ func (c *Client) llamar(ctx context.Context, metodo, ruta string, q url.Values, 
 		var e struct {
 			Error struct {
 				Message string `json:"message"`
+				Reason  string `json:"reason"`
 			} `json:"error"`
 		}
 		json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e)
@@ -171,11 +178,17 @@ func (c *Client) llamar(ctx context.Context, metodo, ruta string, q url.Values, 
 		case http.StatusUnauthorized:
 			return ErrReconectar
 		case http.StatusForbidden:
+			if e.Error.Reason == "PREMIUM_REQUIRED" || strings.Contains(strings.ToLower(e.Error.Message), "premium") {
+				return ErrRequierePremium
+			}
 			if strings.Contains(strings.ToLower(e.Error.Message), "regist") {
 				return ErrNoAutorizado
 			}
 			return fmt.Errorf("spotify: prohibido: %s", e.Error.Message)
 		case http.StatusNotFound:
+			if e.Error.Reason == "NO_ACTIVE_DEVICE" {
+				return ErrSinDispositivo
+			}
 			return ErrNoEncontrado
 		case http.StatusTooManyRequests:
 			return ErrLimite
@@ -352,4 +365,30 @@ func (c *Client) Escuchadas(ctx context.Context, desde time.Time) ([]Escucha, er
 		}
 	}
 	return out, nil
+}
+
+// Reproducir inicia la canción indicada en el dispositivo activo del usuario
+// empezando en posicionMS milisegundos. Requiere Spotify Premium.
+func (c *Client) Reproducir(ctx context.Context, trackID string, posicionMS int) error {
+	if posicionMS < 0 {
+		posicionMS = 0
+	}
+	cuerpo := map[string]any{
+		"uris":        []string{"spotify:track:" + trackID},
+		"position_ms": posicionMS,
+	}
+	err := c.llamar(ctx, http.MethodPut, "/me/player/play", nil, cuerpo, nil)
+	if errors.Is(err, ErrNoEncontrado) {
+		return ErrSinDispositivo
+	}
+	return err
+}
+
+// Pausar detiene la reproducción en el dispositivo activo de Spotify.
+func (c *Client) Pausar(ctx context.Context) error {
+	err := c.llamar(ctx, http.MethodPut, "/me/player/pause", nil, nil, nil)
+	if errors.Is(err, ErrNoEncontrado) {
+		return ErrSinDispositivo
+	}
+	return err
 }

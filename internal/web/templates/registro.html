@@ -1,0 +1,24 @@
+{{define "title"}}Crear cuenta · Multiparty{{end}}
+
+{{define "content"}}
+<section class="tarjeta">
+  <h1>Crear cuenta</h1>
+  <p class="nota">Así podrás entrar desde cualquier dispositivo y conservar tus grupos.</p>
+  {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+  <form method="post" action="/registro" class="formulario">
+    <input type="hidden" name="volver" value="{{.Volver}}">
+    <label>Tu nombre
+      <input type="text" name="nombre" required maxlength="40" value="{{.Nombre}}" autocomplete="name">
+    </label>
+    <label>Correo electrónico
+      <input type="email" name="email" required maxlength="120" value="{{.Email}}" autocomplete="email">
+    </label>
+    <label>Contraseña
+      <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password">
+      <span class="nota">Mínimo 8 caracteres.</span>
+    </label>
+    <button type="submit">Crear cuenta</button>
+  </form>
+  <p class="nota pie-auth">¿Ya tienes cuenta? <a href="/login{{if and .Volver (ne .Volver "/")}}?volver={{.Volver}}{{end}}">Iniciar sesión</a></p>
+</section>
+{{end}}

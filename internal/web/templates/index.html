@@ -1,35 +1,78 @@
 {{define "content"}}
 <div class="pila">
+  {{if .Sesion.Autenticado}}
   <section class="tarjeta">
-    <h1>Playlist compartida, cada quien en su app</h1>
-    <p>Aporta canciones a un pool con tus amigos. Cada quien tiene una ventana de 10 canciones, por turnos, y las abre en la plataforma que ya usa.</p>
+    <h1>Hola, {{.Sesion.Nombre}}</h1>
+    {{with .Sesion.Email}}<p class="nota">{{.}}</p>{{end}}
+    {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+    {{with .Mensaje}}<p class="ok" role="status">{{.}}</p>{{end}}
   </section>
 
-  {{if .Grupos}}
   <section class="tarjeta">
     <h2>Tus grupos</h2>
+    {{if .Grupos}}
     <ul class="lista">
       {{range .Grupos}}<li><a href="/g/{{.Codigo}}">{{.Nombre}}</a></li>{{end}}
     </ul>
+    {{else}}
+    <p class="nota">Todavía no estás en ningún grupo. Crea uno abajo o entra con un link de invitación.</p>
+    {{end}}
   </section>
-  {{end}}
 
   <section class="tarjeta">
     <h2>Crear un grupo</h2>
-    {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
     <form method="post" action="/grupos" class="formulario">
       <label>Nombre del grupo
         <input name="nombre_grupo" required maxlength="60" autocomplete="off">
       </label>
-      {{if .Nombre}}
-      <p class="nota">Lo crearás como {{.Nombre}}.</p>
-      {{else}}
-      <label>Tu nombre
-        <input name="tu_nombre" required maxlength="40" autocomplete="nickname">
-      </label>
-      {{end}}
       <button type="submit">Crear grupo</button>
     </form>
   </section>
+
+  {{if or .YouTubeDisponible .SpotifyDisponible}}
+  <section class="tarjeta">
+    <h2>Tus cuentas de música</h2>
+    <p class="nota">Opcional: conéctalas para sincronizar tus playlists espejo e importar canciones.</p>
+    {{if .SpotifyDisponible}}
+    <div class="plataforma">
+      <h3>Spotify</h3>
+      {{if .CuentaSpotify.Conectada}}
+      <p class="nota">Conectado como <strong>{{.CuentaSpotify.Nombre}}</strong></p>
+      <form method="post" action="/cuentas/spotify/desconectar">
+        <input type="hidden" name="volver" value="/">
+        <button type="submit" class="secundario">Desconectar Spotify</button>
+      </form>
+      {{else}}
+      <a class="boton" href="/cuentas/spotify/conectar?volver=/">Conectar Spotify</a>
+      {{end}}
+    </div>
+    {{end}}
+    {{if .YouTubeDisponible}}
+    <div class="plataforma">
+      <h3>YouTube Music</h3>
+      {{if .CuentaYouTube.Conectada}}
+      <p class="nota">Conectado como <strong>{{.CuentaYouTube.Nombre}}</strong></p>
+      <form method="post" action="/cuentas/youtube/desconectar">
+        <input type="hidden" name="volver" value="/">
+        <button type="submit" class="secundario">Desconectar YouTube</button>
+      </form>
+      {{else}}
+      <a class="boton" href="/cuentas/youtube/conectar?volver=/">Conectar YouTube</a>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{else}}
+  <section class="tarjeta">
+    <h1>Playlist compartida, cada quien en su app</h1>
+    <p>Aporta canciones a un pool con tus amigos y correlaciona playlists entre Spotify, YouTube Music, Apple Music y Deezer.</p>
+    <div class="acciones-fila">
+      <a class="boton" href="/registro">Crear cuenta</a>
+      <a class="boton secundario-enlace" href="/login">Iniciar sesión</a>
+    </div>
+  </section>
+  {{end}}
 </div>
 {{end}}

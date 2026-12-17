@@ -1,0 +1,20 @@
+{{define "title"}}Iniciar sesión · Multiparty{{end}}
+
+{{define "content"}}
+<section class="tarjeta">
+  <h1>Iniciar sesión</h1>
+  <p class="nota">Entra con tu cuenta para ver tus grupos y conectar tus plataformas.</p>
+  {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+  <form method="post" action="/login" class="formulario">
+    <input type="hidden" name="volver" value="{{.Volver}}">
+    <label>Correo electrónico
+      <input type="email" name="email" required maxlength="120" value="{{.Email}}" autocomplete="email">
+    </label>
+    <label>Contraseña
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <button type="submit">Entrar</button>
+  </form>
+  <p class="nota pie-auth">¿No tienes cuenta? <a href="/registro{{if and .Volver (ne .Volver "/")}}?volver={{.Volver}}{{end}}">Crear cuenta</a></p>
+</section>
+{{end}}

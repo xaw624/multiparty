@@ -13,6 +13,17 @@
 <body>
   <header class="barra">
     <a href="/" class="marca">Multiparty</a>
+    <nav class="barra-usuario">
+      {{if .Sesion.Autenticado}}
+        <span class="nota">{{.Sesion.Nombre}}</span>
+        <form method="post" action="/logout" class="en-linea">
+          <button type="submit" class="secundario">Salir</button>
+        </form>
+      {{else}}
+        <a href="/login" class="enlace-barra">Entrar</a>
+        <a href="/registro" class="boton-barra">Crear cuenta</a>
+      {{end}}
+    </nav>
   </header>
   <main>
     {{block "content" .}}{{end}}

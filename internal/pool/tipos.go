@@ -60,6 +60,7 @@ var (
 var (
 	ErrNoEncontrado = errors.New("no encontrado")
 	ErrNoPermitido  = errors.New("acción no permitida")
+	ErrEmailEnUso   = errors.New("ese correo ya está registrado")
 )
 
 // ErrDuplicada indica que la canción ya está en el pool del grupo.

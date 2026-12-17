@@ -7,7 +7,7 @@ Playlist compartida entre plataformas. Un grupo de amigos aporta canciones a un 
 - Se aportan canciones pegando links de Spotify, YouTube, YouTube Music, Apple Music o Deezer. Los datos se obtienen de fuentes públicas sin clave (sin Odesli, cuya API se retiró en 2026).
 - Orden intercalado: una canción de cada quien, por turnos.
 
-> **Estado:** F0–F4 listas: grupos, links de cualquier plataforma, turnos, ventana de 10, playlists espejo en YouTube Music y Spotify (que avanza sola al escuchar), importación y revisión manual. Qué falta para usarlo con cuentas reales: [docs/PENDIENTES.md](docs/PENDIENTES.md). Plan: [docs/PLAN.md](docs/PLAN.md).
+> **Estado:** F0–F4 + login propio + **Jam en vivo** listas: cuentas con correo y contraseña, grupos, links de cualquier plataforma, turnos, ventana de 10, playlists espejo en YouTube Music (probada con cuenta real) y Spotify (avanza sola al escuchar), Jam sincronizada en tiempo real (SSE), importación y revisión manual. Qué falta: [docs/PENDIENTES.md](docs/PENDIENTES.md). Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## Desarrollo
 

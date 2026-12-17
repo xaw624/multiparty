@@ -27,7 +27,7 @@ import (
 var assets embed.FS
 
 // páginas que se renderizan dentro de layout.html.
-var pages = []string{"index.html", "grupo.html", "unirse.html", "importar.html", "revision.html"}
+var pages = []string{"index.html", "login.html", "registro.html", "grupo.html", "jam.html", "unirse.html", "importar.html", "revision.html"}
 
 // Resolver convierte un link pegado por el usuario en una canción.
 type Resolver interface {
@@ -57,6 +57,7 @@ type Server struct {
 	resolver   Resolver
 	ses        sesiones
 	con        *conexion.Conexiones
+	jam        *jamHub
 	revocarURL string
 	log        *slog.Logger
 	pages      map[string]*template.Template
@@ -78,6 +79,7 @@ func New(db *sql.DB, log *slog.Logger, op Opciones) (*Server, error) {
 		resolver:   op.Resolver,
 		ses:        sesiones{clave: op.Secreto},
 		con:        con,
+		jam:        nuevoJamHub(),
 		revocarURL: op.RevocarURL,
 		log:        log,
 		pages:      map[string]*template.Template{},
@@ -119,6 +121,11 @@ func (s *Server) Routes() http.Handler {
 
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /{$}", s.inicio)
+	mux.HandleFunc("GET /login", s.loginVer)
+	mux.HandleFunc("POST /login", s.loginEnviar)
+	mux.HandleFunc("GET /registro", s.registroVer)
+	mux.HandleFunc("POST /registro", s.registroEnviar)
+	mux.HandleFunc("POST /logout", s.logout)
 	mux.HandleFunc("POST /grupos", s.crearGrupo)
 	mux.HandleFunc("GET /g/{codigo}", s.verGrupo)
 	mux.HandleFunc("POST /g/{codigo}/unirse", s.unirse)
@@ -138,6 +145,15 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /g/{codigo}/importar", s.importarVer)
 	mux.HandleFunc("POST /g/{codigo}/importar", s.importar)
 
+	// Modo Jam en vivo (SSE + controles sincronizados).
+	mux.HandleFunc("GET /g/{codigo}/jam", s.jamVer)
+	mux.HandleFunc("GET /g/{codigo}/jam/eventos", s.jamEventos)
+	mux.HandleFunc("POST /g/{codigo}/jam/agregar", s.jamAgregar)
+	mux.HandleFunc("POST /g/{codigo}/jam/cargar-pool", s.jamCargarPool)
+	mux.HandleFunc("POST /g/{codigo}/jam/control", s.jamControl)
+	mux.HandleFunc("POST /g/{codigo}/jam/spotify-sync", s.jamSpotifySync)
+	mux.HandleFunc("POST /g/{codigo}/jam/embed-alternativo", s.jamEmbedAlternativo)
+
 	// Rechaza POST desde otros sitios (CSRF) con Sec-Fetch-Site / Origin.
 	return http.NewCrossOriginProtection().Handler(mux)
 }
@@ -153,44 +169,73 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 
 // ---- inicio y grupos ----
 
+type cuentaResumen struct {
+	Conectada bool
+	Nombre    string
+}
+
 type datosInicio struct {
-	Nombre string
-	Grupos []pool.Grupo
-	Error  string
+	Sesion            sesionVista
+	Grupos            []pool.Grupo
+	YouTubeDisponible bool
+	SpotifyDisponible bool
+	CuentaYouTube     cuentaResumen
+	CuentaSpotify     cuentaResumen
+	Error             string
+	Mensaje           string
 }
 
 func (s *Server) inicio(w http.ResponseWriter, r *http.Request) {
-	s.renderInicio(w, r, "")
+	a := avisoDeURL(r.URL.Query())
+	s.renderInicio(w, r, a.Error, a.Mensaje)
 }
 
-func (s *Server) renderInicio(w http.ResponseWriter, r *http.Request, msg string) {
-	d := datosInicio{Error: msg}
-	if uid, nombre, ok := s.usuarioActual(r); ok {
-		d.Nombre = nombre
+func (s *Server) renderInicio(w http.ResponseWriter, r *http.Request, msgError, msgOk string) {
+	d := datosInicio{
+		Sesion:            s.sesionActual(r),
+		YouTubeDisponible: s.con.Habilitada(conexion.YouTube),
+		SpotifyDisponible: s.con.Habilitada(conexion.Spotify),
+		Error:             msgError,
+		Mensaje:           msgOk,
+	}
+	if uid, _, ok := s.usuarioActual(r); ok {
 		grupos, err := s.store.GruposDeUsuario(r.Context(), uid)
 		if err != nil {
 			s.fallo(w, err)
 			return
 		}
 		d.Grupos = grupos
+		cuentas, err := s.store.CuentasDeUsuario(r.Context(), uid)
+		if err != nil {
+			s.fallo(w, err)
+			return
+		}
+		for _, c := range cuentas {
+			activa := len(c.AccessCifrado) > 0 || len(c.RefreshCifrado) > 0
+			if !activa {
+				continue
+			}
+			switch c.Plataforma {
+			case conexion.YouTube:
+				d.CuentaYouTube = cuentaResumen{Conectada: true, Nombre: c.NombreExterno}
+			case conexion.Spotify:
+				d.CuentaSpotify = cuentaResumen{Conectada: true, Nombre: c.NombreExterno}
+			}
+		}
 	}
 	s.render(w, "index.html", d)
 }
 
 func (s *Server) crearGrupo(w http.ResponseWriter, r *http.Request) {
+	uid, _, ok := s.usuarioActual(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	nombreGrupo, ok := limpiar(r.FormValue("nombre_grupo"), 60)
 	if !ok {
-		s.renderInicio(w, r, "El nombre del grupo debe tener entre 1 y 60 caracteres.")
-		return
-	}
-	uid, msg, err := s.asegurarUsuario(w, r)
-	if err != nil {
-		s.fallo(w, err)
-		return
-	}
-	if msg != "" {
-		s.renderInicio(w, r, msg)
+		s.renderInicio(w, r, "El nombre del grupo debe tener entre 1 y 60 caracteres.", "")
 		return
 	}
 	g, err := s.store.CrearGrupo(r.Context(), nombreGrupo, uid)
@@ -202,8 +247,8 @@ func (s *Server) crearGrupo(w http.ResponseWriter, r *http.Request) {
 }
 
 type datosUnirse struct {
+	Sesion sesionVista
 	Grupo  pool.Grupo
-	Nombre string
 	Error  string
 }
 
@@ -212,7 +257,7 @@ func (s *Server) verGrupo(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	uid, nombre, conSesion := s.usuarioActual(r)
+	uid, _, conSesion := s.usuarioActual(r)
 	if conSesion {
 		miembro, err := s.store.EsMiembro(r.Context(), g.ID, uid)
 		if err != nil {
@@ -224,7 +269,7 @@ func (s *Server) verGrupo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.render(w, "unirse.html", datosUnirse{Grupo: g, Nombre: nombre})
+	s.render(w, "unirse.html", datosUnirse{Sesion: s.sesionActual(r), Grupo: g})
 }
 
 func (s *Server) unirse(w http.ResponseWriter, r *http.Request) {
@@ -232,16 +277,12 @@ func (s *Server) unirse(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	uid, _, ok := s.usuarioActual(r)
+	if !ok {
+		http.Redirect(w, r, urlConVolver("/login", "/g/"+g.Codigo), http.StatusSeeOther)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
-	uid, msg, err := s.asegurarUsuario(w, r)
-	if err != nil {
-		s.fallo(w, err)
-		return
-	}
-	if msg != "" {
-		s.render(w, "unirse.html", datosUnirse{Grupo: g, Error: msg})
-		return
-	}
 	if err := s.store.Unirse(r.Context(), g.ID, uid); err != nil {
 		s.fallo(w, err)
 		return
@@ -319,6 +360,7 @@ type aviso struct {
 }
 
 type datosGrupo struct {
+	Sesion sesionVista
 	pool.Vista
 	Error             string
 	Mensaje           string
@@ -353,6 +395,7 @@ func (s *Server) renderGrupo(w http.ResponseWriter, r *http.Request, g pool.Grup
 		scheme = "https"
 	}
 	d := datosGrupo{
+		Sesion:            s.sesionActual(r),
 		Vista:             v,
 		Error:             a.Error,
 		Mensaje:           a.Mensaje,
@@ -415,24 +458,6 @@ func (s *Server) usuarioActual(r *http.Request) (int64, string, bool) {
 		return 0, "", false
 	}
 	return uid, nombre, true
-}
-
-// asegurarUsuario devuelve el usuario de la sesión o crea uno con el campo
-// "tu_nombre". Si el nombre no es válido devuelve un mensaje para mostrar.
-func (s *Server) asegurarUsuario(w http.ResponseWriter, r *http.Request) (int64, string, error) {
-	if uid, _, ok := s.usuarioActual(r); ok {
-		return uid, "", nil
-	}
-	nombre, ok := limpiar(r.FormValue("tu_nombre"), 40)
-	if !ok {
-		return 0, "Tu nombre debe tener entre 1 y 40 caracteres.", nil
-	}
-	uid, err := s.store.CrearUsuario(r.Context(), nombre)
-	if err != nil {
-		return 0, "", err
-	}
-	s.ses.establecer(w, r, uid)
-	return uid, "", nil
 }
 
 func (s *Server) mensajeError(err error) string {

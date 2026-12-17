@@ -1,0 +1,115 @@
+{{define "title"}}Jam · {{.Grupo.Nombre}} · Multiparty{{end}}
+
+{{define "content"}}
+<div id="jam-app" class="pila"
+     data-codigo="{{.Grupo.Codigo}}"
+     data-spotify-conectado="{{.SpotifyConectado}}"
+     data-youtube-disponible="{{.YouTubeDisponible}}"
+     data-inicial="{{.EstadoJSON}}">
+
+  <section class="tarjeta">
+    <div class="cabecera-grupo">
+      <div>
+        <h1>Jam · {{.Grupo.Nombre}}</h1>
+        <p class="nota">
+          <span id="jam-conexion" class="etiqueta">Conectando…</span>
+          <span id="jam-oyentes" class="etiqueta">0 en la sala</span>
+        </p>
+      </div>
+      <a class="boton secundario-enlace" href="/g/{{.Grupo.Codigo}}">← Pool</a>
+    </div>
+    <p id="jam-aviso" class="ok" role="status" hidden></p>
+    <p id="jam-error" class="error" role="alert" hidden></p>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Sonando ahora</h2>
+    <div id="jam-vacio" class="nota">
+      No hay ninguna canción sonando todavía. Pega un link abajo o trae canciones del pool del grupo.
+    </div>
+
+    <div id="jam-actual" hidden>
+      <div class="jam-actual-cabecera">
+        <img id="jam-portada" class="jam-portada" src="" alt="" hidden>
+        <div id="jam-portada-vacia" class="jam-portada portada-vacia" aria-hidden="true"></div>
+        <div class="info">
+          <a id="jam-titulo" href="#" target="_blank" rel="noopener"></a>
+          <span id="jam-artista" class="nota"></span>
+          <span id="jam-meta" class="nota"></span>
+        </div>
+      </div>
+
+      <div class="jam-progreso-wrap">
+        <span id="jam-tiempo-actual" class="nota jam-tiempo">0:00</span>
+        <input id="jam-barra" type="range" min="0" max="100" value="0" aria-label="Posición de la canción">
+        <span id="jam-tiempo-total" class="nota jam-tiempo">0:00</span>
+      </div>
+
+      <div class="acciones-fila">
+        <button id="btn-play-pause" type="button">Reproducir</button>
+        <button id="btn-siguiente" type="button" class="secundario">Siguiente ⏭</button>
+        <button id="btn-activar-audio" type="button" class="secundario" hidden>Activar audio sincronizado</button>
+        <a id="jam-abrir-app" class="boton secundario-enlace" href="#" target="_blank" rel="noopener" hidden>Abrir en mi app</a>
+      </div>
+
+      <div class="jam-modo">
+        <label class="campo">Cómo escuchar esta Jam
+          <select id="jam-modo-select">
+            <option value="youtube">Reproductor web sincronizado (YouTube)</option>
+            {{if .SpotifyConectado}}
+            <option value="spotify">Sincronizar con mi Spotify (Premium)</option>
+            {{end}}
+            <option value="links">Solo enlaces (abrir en mi app)</option>
+          </select>
+        </label>
+        <p id="jam-modo-nota" class="nota"></p>
+      </div>
+
+      <div id="jam-yt-wrap" class="jam-yt-wrap" hidden>
+        <div id="jam-yt-player"></div>
+      </div>
+
+      <div id="jam-embed-fallback" class="jam-fallback" hidden>
+        <p id="jam-fallback-msg" class="nota"></p>
+        <form id="jam-form-embed" class="fila-form">
+          <input id="jam-input-embed" type="url" name="enlace" required
+                 placeholder="Pega otro link de YouTube (lyrics o audio) para reproducir aquí"
+                 aria-label="Link alternativo de YouTube">
+          <button type="submit" class="secundario">Usar este video</button>
+        </form>
+        {{if .YouTubeDisponible}}
+        <div class="acciones-fila">
+          <button id="btn-buscar-embed" type="button" class="secundario">Buscar otra versión en YouTube</button>
+        </div>
+        {{end}}
+      </div>
+    </div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Agregar a la Jam</h2>
+    <form id="jam-form-agregar" class="fila-form">
+      <input id="jam-input-enlace" type="url" name="enlace" required
+             placeholder="Pega un link de Spotify, YouTube, Apple Music o Deezer"
+             aria-label="Link de canción para la Jam">
+      <button type="submit">Agregar</button>
+    </form>
+    <div class="acciones-fila">
+      <button id="btn-cargar-pool" type="button" class="secundario">Traer canciones del pool</button>
+    </div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>En cola (<span id="jam-cola-count">0</span>)</h2>
+    <p id="jam-cola-vacia" class="nota">La cola está vacía.</p>
+    <ol id="jam-cola" class="canciones"></ol>
+  </section>
+
+  <section id="jam-historial-card" class="tarjeta" hidden>
+    <h2>Recién reproducidas</h2>
+    <ul id="jam-historial" class="canciones tenue"></ul>
+  </section>
+</div>
+
+<script src="/static/jam.js" defer></script>
+{{end}}

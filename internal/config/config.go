@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bufio"
 	"crypto/rand"
 	"errors"
 	"os"
@@ -39,6 +40,39 @@ func (c Config) GoogleHabilitado() bool { return c.GoogleClientID != "" }
 
 // SpotifyHabilitado dice si se configuró el acceso a Spotify.
 func (c Config) SpotifyHabilitado() bool { return c.SpotifyClientID != "" }
+
+// LoadDotEnv carga variables de un archivo .env si existe, sin sobrescribir
+// variables ya definidas en el entorno del sistema.
+func LoadDotEnv(ruta string) {
+	f, err := os.Open(ruta)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		linea := strings.TrimSpace(sc.Text())
+		if linea == "" || strings.HasPrefix(linea, "#") {
+			continue
+		}
+		linea = strings.TrimPrefix(linea, "export ")
+		k, v, ok := strings.Cut(linea, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && ((v[0] == '"' && v[len(v)-1] == '"') || (v[0] == '\'' && v[len(v)-1] == '\'')) {
+			v = v[1 : len(v)-1]
+		}
+		if k == "" || v == "" {
+			continue
+		}
+		if _, existe := os.LookupEnv(k); !existe {
+			_ = os.Setenv(k, v)
+		}
+	}
+}
 
 // Load lee la configuración del entorno y aplica valores por defecto.
 func Load() (Config, error) {

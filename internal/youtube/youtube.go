@@ -272,6 +272,16 @@ func (c *Client) ItemsDePlaylist(ctx context.Context, playlistID string, max int
 
 // Buscar busca videos de música (100 unidades).
 func (c *Client) Buscar(ctx context.Context, consulta string, max int) ([]Video, error) {
+	return c.buscar(ctx, consulta, max, false)
+}
+
+// BuscarEmbebible busca videos de música que permiten reproducción embebida
+// en iframe (100 unidades).
+func (c *Client) BuscarEmbebible(ctx context.Context, consulta string, max int) ([]Video, error) {
+	return c.buscar(ctx, consulta, max, true)
+}
+
+func (c *Client) buscar(ctx context.Context, consulta string, max int, soloEmbebible bool) ([]Video, error) {
 	var r struct {
 		Items []struct {
 			ID struct {
@@ -286,6 +296,9 @@ func (c *Client) Buscar(ctx context.Context, consulta string, max int) ([]Video,
 	q := url.Values{
 		"part": {"snippet"}, "type": {"video"}, "videoCategoryId": {"10"},
 		"maxResults": {strconv.Itoa(max)}, "q": {consulta},
+	}
+	if soloEmbebible {
+		q.Set("videoEmbeddable", "true")
 	}
 	if err := c.llamar(ctx, http.MethodGet, "/search", q, nil, &r); err != nil {
 		return nil, err

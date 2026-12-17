@@ -5,8 +5,13 @@
 {{define "grupo"}}
 <div id="grupo" class="pila">
   <section class="tarjeta">
-    <h1>{{.Grupo.Nombre}}</h1>
-    <p class="nota">Hola, {{.Yo.Nombre}} · {{.TotalPool}} {{if eq .TotalPool 1}}canción{{else}}canciones{{end}} en el pool</p>
+    <div class="cabecera-grupo">
+      <div>
+        <h1>{{.Grupo.Nombre}}</h1>
+        <p class="nota">Hola, {{.Yo.Nombre}} · {{.TotalPool}} {{if eq .TotalPool 1}}canción{{else}}canciones{{end}} en el pool</p>
+      </div>
+      <a class="boton" href="/g/{{.Grupo.Codigo}}/jam">Jam en vivo</a>
+    </div>
     <form class="fila-form" method="post" action="/g/{{.Grupo.Codigo}}/aportes"
           hx-post="/g/{{.Grupo.Codigo}}/aportes" hx-target="#grupo" hx-swap="outerHTML"
           hx-disabled-elt="find button">

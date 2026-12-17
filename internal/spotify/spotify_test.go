@@ -122,3 +122,41 @@ func TestEscuchadas(t *testing.T) {
 		t.Fatalf("Escuchadas = %+v, %v", es, err)
 	}
 }
+
+func TestReproducirYPausar(t *testing.T) {
+	var rutas []string
+	c := clientePrueba(t, func(w http.ResponseWriter, r *http.Request) {
+		rutas = append(rutas, r.Method+" "+r.URL.Path)
+		switch r.URL.Path {
+		case "/me/player/play":
+			w.WriteHeader(http.StatusNoContent)
+		case "/me/player/pause":
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})
+	if err := c.Reproducir(context.Background(), "trk1", 12000); err != nil {
+		t.Fatalf("Reproducir: %v", err)
+	}
+	if err := c.Pausar(context.Background()); err != nil {
+		t.Fatalf("Pausar: %v", err)
+	}
+	if len(rutas) != 2 || rutas[0] != "PUT /me/player/play" || rutas[1] != "PUT /me/player/pause" {
+		t.Errorf("rutas = %v", rutas)
+	}
+
+	// Sin dispositivo activo y sin Premium.
+	cSinDisp := clientePrueba(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"error":{"status":404,"message":"Player command failed: No active device found","reason":"NO_ACTIVE_DEVICE"}}`))
+	})
+	if err := cSinDisp.Reproducir(context.Background(), "trk1", 0); !errors.Is(err, ErrSinDispositivo) {
+		t.Errorf("sin dispositivo: err = %v", err)
+	}
+	cSinPrem := clientePrueba(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		w.Write([]byte(`{"error":{"status":403,"message":"Player command failed: Premium required","reason":"PREMIUM_REQUIRED"}}`))
+	})
+	if err := cSinPrem.Reproducir(context.Background(), "trk1", 0); !errors.Is(err, ErrRequierePremium) {
+		t.Errorf("sin premium: err = %v", err)
+	}
+}
